@@ -1,0 +1,20 @@
+id: warm-paper-desk
+name: 暖色纸面讲解风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [education, explainer, business, methodology]
+aspectRatios: [16:9]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+bestFor: 教程、方法论、商业复盘、知识讲解
+avoidFor: 暗黑电影感、赛博朋克科技题材
+fonts: [Noto Serif SC, Microsoft YaHei]
+provenance:
+  origin: 自研（v1 第二套精校）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png

@@ -205,7 +205,7 @@ preview: preview/frame-01.png
 
 ### 3.5 风格的候选与选择
 
-- v1 首批 **2 套**：`tech-editorial-dark`（明亮信息图极简）与 `blackgold-glow`（暗黑质感叙事）。覆盖两种相反的视觉极端，用来验证链路，而不是追求数量。
+- v1 首批 **2 套**：`tech-editorial-dark`（暗色科技编辑）与 `warm-paper-desk`（暖色纸面讲解）。一亮一暗，用来验证 kit 契约与切换，而不是追求数量。
 - 选择在 `plan` 阶段完成，输出**一个** kit，返回理由与备选。确定性打分（genres / aspect / audioMode / language 命中）出 Top 3，LLM 在 Top 3 内二选其一，不允许凭空选池外风格。
 - 多风格对比（原 Bake-off）降级为可选命令 `video explore <slug> --kits a,b,c`：每套各出 1 帧拼图，供人调试用，**不进入默认流水线**。
 
@@ -700,7 +700,7 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 ### M2 · 第二套 kit + 缓存与增量 + 视觉 QA
 
-**内容**：`blackgold-glow`；`kit lint`；帧缓存；三层 QA 与单场景重试。
+**内容**：`warm-paper-desk`；`kit lint`；帧缓存；三层 QA 与单场景重试。
 
 **DoD**
 - 两套 kit 各出 3 条不同主题，同 kit 的三条视频在色板/字体/字幕样式上人工判定一致（≥ 4/5）；
@@ -737,10 +737,10 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **状态机由 CLI 强制**：Skill 只做调度说明，不承担正确性。
 - ✅ **自用定位**：doctor 只打印命令、不做自动安装与后台更新探测；插件与 UI 后置。
 - ✅ **LLM 配置**：凭据写入本地 `config/llm.yaml`（gitignored），不走环境变量；仓库只保留 `llm.example.yaml`。
+- ✅ **第二套 kit**：选 `warm-paper-desk`（暖色纸面），与暗色科技形成明显区分；已实测 `m2-warm` 全链路。
 
 ### 待确认
 
 - ⏳ 合规规则包的首版词表来源与范围（广告法极限词表需人工整理一版基线）。
 - ⏳ 字体策略：确认统一使用 Noto / 思源开源字体，并接受子集化带来的返工约束。
 - ⏳ `fact_check` 是否默认开启（取决于科普题材占比）。
-- ⏳ 第二套 kit 是否就选 `blackgold-glow`，或换成更贴近日常题材的暖色纸面风。

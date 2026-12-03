@@ -1,0 +1,33 @@
+{
+  "title": {
+    "description": "开场或收尾的大字标题",
+    "props": {
+      "kicker": "string, 英文大写眉题, <= 24 chars",
+      "title": "string, 中文标题, <= 28 chars, 可用 \\n 分两行, 每行 <= 12 字"
+    }
+  },
+  "bullets": {
+    "description": "2~3 条并列要点",
+    "props": {
+      "heading": "string, 小标题, <= 12 chars",
+      "items": "string[], 2~3 项, 每项 <= 22 字"
+    }
+  },
+  "cards": {
+    "description": "2~3 个概念卡片",
+    "props": {
+      "cards": "{tag: string<=4, title: string<=6, desc: string<=24}[], 2~3 个"
+    }
+  },
+  "matrix": {
+    "description": "矩阵或热力示意，用于展示两两关系",
+    "props": {
+      "title": "string, <= 16 chars",
+      "size": "number, 4~6",
+      "hotRow": "number, 0..size-1",
+      "hotCol": "number, 0..size-1",
+      "legendHot": "string, <= 6 chars",
+      "legendCold": "string, <= 6 chars"
+    }
+  }
+}
