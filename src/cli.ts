@@ -3,6 +3,10 @@ import { parseArgs } from 'node:util';
 import { doctor } from './pipeline/doctor.js';
 import { build } from './pipeline/build.js';
 import { status } from './pipeline/status.js';
+import { initProject } from './pipeline/init.js';
+import { planProject } from './pipeline/plan.js';
+import { approve } from './pipeline/approve.js';
+import { runProject } from './pipeline/run.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
 import { LlmClient } from './llm/client.js';
@@ -12,6 +16,10 @@ const USAGE = `
 
   doctor                    检查环境依赖（node / ffmpeg / edge-tts / hyperframes / chrome）
   llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
+  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id]
+  plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
+  approve <slug>            批准计划（绑定 brief / script / kit 哈希）
+  run <slug>                从批准状态跑到成片（无人值守）
   kit lint <kit-id>         校验一套风格 kit（裸色值、字号字面量、非确定性调用）
   kit show <kit-id>         打印 kit 元数据
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
@@ -29,6 +37,11 @@ async function main(): Promise<number> {
       force: { type: 'boolean', default: false },
       quality: { type: 'string', default: 'looks' },
       models: { type: 'boolean', default: false },
+      topic: { type: 'string' },
+      duration: { type: 'string' },
+      aspect: { type: 'string' },
+      style: { type: 'string' },
+      language: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -72,6 +85,44 @@ async function main(): Promise<number> {
       console.log(`  models    ${ids.slice(0, 40).join(', ')}${ids.length > 40 ? ' …' : ''}`);
     }
     return 0;
+  }
+
+  if (cmd === 'init') {
+    if (!sub) throw new Error('usage: video init <slug> --topic "..."');
+    if (!values.topic) throw new Error('缺少 --topic');
+    const dir = await initProject({
+      slug: sub,
+      topic: values.topic,
+      durationS: values.duration ? Number(values.duration) : undefined,
+      aspectRatio: values.aspect,
+      styleHint: values.style,
+      language: values.language,
+      force: values.force,
+    });
+    console.log(`[init] ${dir}`);
+    return 0;
+  }
+
+  if (cmd === 'plan') {
+    if (!sub) throw new Error('usage: video plan <slug>');
+    const res = await planProject(sub, { force: values.force });
+    console.log(
+      `[plan] ${res.state} · ${res.estimatedDurationS.toFixed(2)}s · compliance=${res.verdict}`,
+    );
+    console.log(`[plan] card: ${res.cardPath}`);
+    if (res.keyframe) console.log(`[plan] keyframe: ${res.keyframe}`);
+    return res.code;
+  }
+
+  if (cmd === 'approve') {
+    if (!sub) throw new Error('usage: video approve <slug>');
+    await approve(sub);
+    return 0;
+  }
+
+  if (cmd === 'run') {
+    if (!sub) throw new Error('usage: video run <slug>');
+    return await runProject(sub);
   }
 
   if (cmd === 'kit') {

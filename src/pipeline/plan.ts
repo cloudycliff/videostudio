@@ -1,0 +1,362 @@
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { z } from 'zod';
+import { projectDir, GSAP_SRC } from '../lib/paths.js';
+import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
+import { loadKit, loadComponentAssets, type ComponentAssets } from '../kit/load.js';
+import { loadLlmConfig } from '../llm/config.js';
+import { LlmClient } from '../llm/client.js';
+import { buildHtml, type AudioMeta, type Project, type StoryboardScene } from './build.js';
+import { scanPlan, type ComplianceReport } from '../compliance/scan.js';
+import { snapshotComposition } from './render.js';
+
+interface PlanProject extends Project {
+  topic?: string;
+  aspectRatio?: string;
+  language?: string;
+}
+
+const PlanSchema = z.object({
+  title: z.string().min(1).max(80),
+  outline: z
+    .array(z.object({ id: z.string().min(1).max(8), purpose: z.string().min(1).max(80) }))
+    .min(3)
+    .max(10),
+  lines: z
+    .array(
+      z.object({
+        id: z.string().regex(/^L\d{2,}$/),
+        text: z.string().min(1).max(40),
+        pauseAfterS: z.number().min(0.1).max(1).optional(),
+      }),
+    )
+    .min(3)
+    .max(16),
+  scenes: z
+    .array(
+      z.object({
+        id: z.string().regex(/^S\d{2,}$/),
+        component: z.string().min(1),
+        lineIds: z.array(z.string()).min(1).max(3),
+        props: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .min(3)
+    .max(10),
+  rationale: z.string().max(600).optional(),
+});
+
+export type PlanOutput = z.infer<typeof PlanSchema>;
+
+const SYSTEM = [
+  '你是一位中文短视频导演。根据 brief 与给定的风格 kit，输出一份可直接渲染的解说视频方案。',
+  '只输出严格 JSON 对象：不要 Markdown、不要代码块、不要任何解释文字。',
+].join('\n');
+
+function extractJson(text: string): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fenced ? fenced[1] : text;
+  const start = body.indexOf('{');
+  const end = body.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('输出中没有 JSON 对象');
+  return JSON.parse(body.slice(start, end + 1));
+}
+
+function semanticCheck(plan: PlanOutput, components: string[]): void {
+  const lineIds = new Set<string>();
+  for (const l of plan.lines) {
+    if (lineIds.has(l.id)) throw new Error(`台词 id 重复：${l.id}`);
+    lineIds.add(l.id);
+  }
+  const covered = new Set<string>();
+  const sceneIds = new Set<string>();
+  for (const s of plan.scenes) {
+    if (sceneIds.has(s.id)) throw new Error(`场景 id 重复：${s.id}`);
+    sceneIds.add(s.id);
+    if (!components.includes(s.component)) {
+      throw new Error(`不支持的组件 ${s.component}，可用：${components.join(', ')}`);
+    }
+    for (const id of s.lineIds) {
+      if (!lineIds.has(id)) throw new Error(`场景 ${s.id} 引用了不存在的台词 ${id}`);
+      if (covered.has(id)) throw new Error(`台词 ${id} 被多个场景引用`);
+      covered.add(id);
+    }
+  }
+  const missing = plan.lines.filter((l) => !covered.has(l.id)).map((l) => l.id);
+  if (missing.length) throw new Error(`台词未被任何场景引用：${missing.join(', ')}`);
+}
+
+function buildPrompt(
+  project: PlanProject,
+  brief: string,
+  style: string,
+  assets: ComponentAssets,
+): string {
+  const componentList = Object.keys(assets.schema);
+  return [
+    '## Brief',
+    brief.trim(),
+    '',
+    '## 制作参数',
+    `- 主题：${project.topic ?? '(见 brief)'}`,
+    `- 目标时长：${project.targetDurationS} 秒`,
+    `- 画幅：${project.aspectRatio ?? '16:9'}`,
+    `- 语言：${project.language ?? 'zh'}`,
+    `- 口播：是（字幕会逐句出现）`,
+    '',
+    '## 风格 kit',
+    style.slice(0, 2400),
+    '',
+    '## 可用组件与 props 约束',
+    '只能使用以下组件，props 字段必须符合描述：',
+    '```json',
+    JSON.stringify(assets.schema, null, 2),
+    '```',
+    `可用组件：${componentList.join(', ')}`,
+    '',
+    '## 硬性规则',
+    `1. 场景 4~8 个，每个场景 1~2 句台词；台词口语化，每句 12~22 个汉字，总字数约 ${Math.round(project.targetDurationS * 4.5)} 字。`,
+    '2. 每个 line 必须被且仅被一个 scene 引用；scenes 数组顺序即播放顺序。',
+    '3. id 连续：场景 S01、S02…；台词 L01、L02…。',
+    '4. 第一个场景用 title 组件做开场，最后一个场景用 title 组件收尾。',
+    `5. 每个场景只用 ${componentList.join(' / ')} 中的组件，不得自造字段。`,
+    '6. 不出现极限词（最、第一、国家级、100%）、医疗断言、引流话术。',
+    '7. title 是整片标题（<= 20 字）。',
+    '',
+    '## 输出 JSON 结构',
+    '{"title":"...","outline":[{"id":"S01","purpose":"..."}],"lines":[{"id":"L01","text":"...","pauseAfterS":0.3}],"scenes":[{"id":"S01","component":"title","lineIds":["L01"],"props":{...}}],"rationale":"一句话说明风格与结构选择"}',
+  ].join('\n');
+}
+
+async function generatePlan(
+  client: LlmClient,
+  model: string,
+  prompt: string,
+  components: string[],
+  rawDir: string,
+): Promise<PlanOutput> {
+  let lastError = '';
+  await ensureDir(rawDir);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const content =
+      attempt === 0
+        ? prompt
+        : `${prompt}\n\n上一次输出不合法：${lastError}\n请只输出修正后的 JSON。`;
+    const res = await client.chat(
+      [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content },
+      ],
+      { model, maxTokens: 8192, temperature: 0.5 },
+    );
+    await writeText(path.join(rawDir, `plan-attempt-${attempt + 1}.txt`), res.text);
+    await writeJson(path.join(rawDir, `plan-attempt-${attempt + 1}.meta.json`), {
+      finishReason: res.finishReason,
+      usage: res.usage,
+      chars: res.text.length,
+      latencyMs: res.latencyMs,
+    });
+    try {
+      const plan = PlanSchema.parse(extractJson(res.text));
+      semanticCheck(plan, components);
+      return plan;
+    } catch (err) {
+      lastError = `${err instanceof Error ? err.message.slice(0, 600) : String(err)} (finish=${res.finishReason} chars=${res.text.length})`;
+    }
+  }
+  throw new Error(`LLM 未产出合法方案：${lastError}`);
+}
+
+const q = (x: number, fps: number): number => Math.round(x * fps) / fps;
+
+function estimate(project: PlanProject, plan: PlanOutput): { audio: AudioMeta; timings: { scene: StoryboardScene; start: number; duration: number }[] } {
+  const fps = project.fps;
+  let cursor = 0;
+  const lines = plan.lines.map((l) => {
+    const duration = Math.max(1.2, [...l.text].length / 4.5);
+    const start = q(cursor, fps);
+    const end = q(cursor + duration, fps);
+    cursor = end + (l.pauseAfterS ?? 0.3);
+    return {
+      id: l.id,
+      text: l.text,
+      startS: start,
+      endS: end,
+      pauseAfterS: l.pauseAfterS ?? 0.3,
+      words: [] as { w: string; s: number; e: number }[],
+    };
+  });
+  const durationS = q(cursor + 0.4, fps);
+  const audio: AudioMeta = {
+    schemaVersion: 1,
+    fps,
+    durationS,
+    voice: { provider: 'estimate', voice: '', rate: '' },
+    lines,
+    beats: {
+      bpm: project.audio.bpm,
+      gridS: 60 / project.audio.bpm,
+      downbeats: [],
+      source: 'estimate',
+    },
+  };
+  const map = new Map(lines.map((l) => [l.id, l]));
+  const timings = plan.scenes.map((scene) => {
+    const ls = scene.lineIds.map((id) => map.get(id)!);
+    const start = Math.min(...ls.map((l) => l.startS));
+    const end = Math.max(...ls.map((l) => l.endS));
+    return { scene, start, duration: Math.max(0.8, end - start) };
+  });
+  const last = timings[timings.length - 1];
+  if (last) last.duration = Math.max(last.duration, durationS - last.start);
+  return { audio, timings };
+}
+
+function tableRow(cells: string[]): string {
+  return `| ${cells.join(' | ')} |`;
+}
+
+async function renderKeyframe(
+  pdir: string,
+  project: PlanProject,
+  assets: ComponentAssets,
+  audio: AudioMeta,
+  timings: { scene: StoryboardScene; start: number; duration: number }[],
+): Promise<string> {
+  const compDir = path.join(pdir, 'preview');
+  await ensureDir(path.join(compDir, 'vendor'));
+  await fs.copyFile(GSAP_SRC, path.join(compDir, 'vendor', 'gsap.min.js'));
+  await writeText(path.join(compDir, 'kit.css'), assets.css);
+  await writeText(path.join(compDir, 'index.html'), buildHtml(project, audio, timings, assets.texts));
+  await writeJson(path.join(compDir, 'hyperframes.json'), {
+    $schema: 'https://hyperframes.heygen.com/schema/hyperframes.json',
+    paths: { components: 'components', assets: 'assets' },
+  });
+  await writeJson(path.join(compDir, 'meta.json'), {
+    id: `${project.slug}-preview`,
+    name: `${project.slug}-preview`,
+    createdAt: '1970-01-01T00:00:00.000Z',
+  });
+
+  const at = timings[0].start + Math.min(1.2, timings[0].duration / 2);
+  const png = await snapshotComposition(compDir, at, path.join(pdir, '.snapshot'));
+  const out = path.join(pdir, 'boards', 'keyframe-01.png');
+  await ensureDir(path.dirname(out));
+  await fs.copyFile(png, out);
+  return out;
+}
+
+export interface PlanResult {
+  code: number;
+  state: string;
+  verdict: ComplianceReport['verdict'];
+  estimatedDurationS: number;
+  cardPath: string;
+  keyframe: string | null;
+}
+
+export async function planProject(slug: string, opts: { force?: boolean } = {}): Promise<PlanResult> {
+  const pdir = projectDir(slug);
+  const projectPath = path.join(pdir, 'project.json');
+  if (!(await exists(projectPath))) throw new Error(`project not found: ${slug}`);
+  const project = await readJson<PlanProject>(projectPath);
+
+  if (['APPROVED', 'DELIVERED'].includes(project.state) && !opts.force) {
+    throw new Error(`项目已批准/交付，重新规划需要 --force（当前 ${project.state}）`);
+  }
+
+  const cfg = await loadLlmConfig();
+  if (!cfg) throw new Error('LLM 未配置：检查 config/llm.yaml');
+
+  const brief = await readText(path.join(pdir, 'brief.md'));
+  const kit = await loadKit(project.kit.id);
+  const assets = await loadComponentAssets(kit);
+  const style = await readText(path.join(kit.dir, 'STYLE.md'));
+  const client = new LlmClient(cfg);
+
+  const plan = await generatePlan(
+    client,
+    cfg.models.planner,
+    buildPrompt(project, brief, style, assets),
+    Object.keys(assets.schema),
+    path.join(pdir, 'reports', 'llm-raw'),
+  );
+  const { audio, timings } = estimate(project, plan);
+
+  await ensureDir(path.join(pdir, 'plan'));
+  await writeJson(path.join(pdir, 'plan', 'PLAN.json'), { ...plan, estimatedDurationS: audio.durationS });
+  await writeJson(path.join(pdir, 'script.json'), {
+    schemaVersion: 1,
+    lines: plan.lines.map((l) => ({ id: l.id, text: l.text, pauseAfterS: l.pauseAfterS ?? 0.3 })),
+  });
+  await writeJson(path.join(pdir, 'storyboard.json'), { schemaVersion: 1, scenes: plan.scenes });
+
+  const report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
+
+  project.approval = null;
+  project.state = 'COMPLIANCE_CHECKED';
+
+  let keyframe: string | null = null;
+  let keyframeError = '';
+  if (report.verdict !== 'block') {
+    try {
+      keyframe = await renderKeyframe(pdir, project, assets, audio, timings);
+    } catch (err) {
+      keyframeError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  const findings = report.findings
+    .map((f) => `- [${f.severity}] ${f.ruleId} · ${f.source}:${f.ref} — ${f.excerpt}`)
+    .join('\n');
+
+  const cards: string[] = [
+    `# 计划卡 · ${plan.title}`,
+    '',
+    `- kit：\`${project.kit.id}@${project.kit.version}\``,
+    `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s）`,
+    `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
+    `- 合规：${report.verdict}（${report.findings.length} 条）`,
+    '',
+    '## 为什么这样选',
+    plan.rationale ?? '（模型未给出说明）',
+    '',
+    '## 提纲',
+    tableRow(['场景', '目的']),
+    tableRow(['---', '---']),
+    ...plan.outline.map((o) => tableRow([o.id, o.purpose])),
+    '',
+    '## 台词',
+    tableRow(['行', '台词', '起止']),
+    tableRow(['---', '---', '---']),
+    ...audio.lines.map((l) => tableRow([l.id, l.text, `${l.startS.toFixed(2)}–${l.endS.toFixed(2)}s`])),
+    '',
+    '## 合规提示',
+    findings || '- 无',
+    '',
+    '## 定妆帧',
+    keyframe ? '![keyframe](../boards/keyframe-01.png)' : `未生成：${keyframeError || '合规阻断'}`,
+    '',
+    '## 下一步',
+    `\`pnpm video approve ${slug}\` → \`pnpm video run ${slug}\``,
+    '',
+  ];
+  const cardPath = path.join(pdir, 'reports', 'plan-card.md');
+  await writeText(cardPath, cards.join('\n'));
+
+  if (report.verdict === 'block') {
+    project.state = 'BLOCKED';
+  } else {
+    project.state = 'AWAITING_APPROVAL';
+  }
+  await writeJson(projectPath, project);
+
+  return {
+    code: report.verdict === 'block' ? 4 : 0,
+    state: project.state,
+    verdict: report.verdict,
+    estimatedDurationS: audio.durationS,
+    cardPath,
+    keyframe,
+  };
+}

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { promises as fs } from 'node:fs';
 import { ensureDir } from '../lib/fsx.js';
 import { run, runOrThrow } from '../lib/exec.js';
 import { HF_BIN } from '../lib/paths.js';
@@ -18,6 +19,26 @@ export async function renderComposition(
   if (res.code !== 0) {
     throw new Error(`hyperframes render failed (${res.code})\n${res.stderr.slice(-4000)}`);
   }
+}
+
+export async function snapshotComposition(
+  compDir: string,
+  atSeconds: number,
+  outDir: string,
+): Promise<string> {
+  await ensureDir(outDir);
+  const res = await run(
+    process.execPath,
+    [HF_BIN, 'snapshot', compDir, '--at', atSeconds.toFixed(3), '-o', outDir, '--no-end'],
+    { cwd: compDir, verbose: true },
+  );
+  if (res.code !== 0) {
+    throw new Error(`hyperframes snapshot failed (${res.code})\n${res.stderr.slice(-3000)}`);
+  }
+  const files = await fs.readdir(outDir);
+  const png = files.find((f) => f.endsWith('.png'));
+  if (!png) throw new Error(`snapshot produced no png in ${outDir}`);
+  return path.join(outDir, png);
 }
 
 export async function probeDuration(file: string): Promise<number> {

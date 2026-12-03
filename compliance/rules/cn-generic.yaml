@@ -1,0 +1,24 @@
+schemaVersion: 1
+ruleset: cn-generic
+rules:
+  - id: AD-LAW-EXTREME
+    severity: warn
+    terms: ["最", "第一", "顶级", "极致", "唯一"]
+    exclude: ["最后", "最近", "最初", "最终", "第一步", "第一层", "第一次", "第二天", "第一章", "第一，", "第一。"]
+    note: 广告法绝对化用语，需结合上下文判断
+  - id: AD-LAW-ABSOLUTE
+    severity: block
+    terms: ["国家级", "世界级", "100%", "百分之百", "根治", "永久", "绝对"]
+    note: 广告法明令禁止的绝对化表述
+  - id: MED-CLAIM
+    severity: block
+    terms: ["治愈", "包治", "药到病除", "替代就医", "疗效"]
+    note: 医疗功效断言
+  - id: DRAIN-TRAFFIC
+    severity: warn
+    terms: ["加微信", "私信", "扫码", "领取资料", "加V", "VX"]
+    note: 站外引流话术
+  - id: SUPERSTITION
+    severity: warn
+    terms: ["转运", "风水", "算命", "改命"]
+    note: 封建迷信相关表述

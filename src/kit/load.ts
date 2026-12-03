@@ -125,8 +125,7 @@ async function walkFiles(dir: string, acc: string[] = []): Promise<string[]> {
   return acc;
 }
 
-export async function lintKit(id: string): Promise<LintIssue[]> {
-  const kit = await loadKit(id);
+export async function lintKit(id: string): Promise<LintIssue[]> {  const kit = await loadKit(id);
   const issues: LintIssue[] = [];
 
   const requiredColors = ['bg', 'surface', 'text', 'text-muted', 'accent'];
@@ -159,4 +158,24 @@ export async function lintKit(id: string): Promise<LintIssue[]> {
     });
   }
   return issues;
+}
+
+export interface ComponentAssets {
+  css: string;
+  files: string[];
+  texts: Record<string, string>;
+  schema: Record<string, { description?: string; props: Record<string, string> }>;
+}
+
+export async function loadComponentAssets(kit: LoadedKit): Promise<ComponentAssets> {
+  const dir = path.join(kit.dir, 'components');
+  const cssRaw = await readText(path.join(dir, 'components.css'));
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.html')).sort();
+  const texts: Record<string, string> = {};
+  for (const f of files) texts[f] = await readText(path.join(dir, f));
+  const schemaPath = path.join(dir, 'schema.json');
+  const schema = (await exists(schemaPath))
+    ? (JSON.parse(await readText(schemaPath)) as ComponentAssets['schema'])
+    : {};
+  return { css: tokensToCss(kit.tokens) + '\n\n' + cssRaw, files, texts, schema };
 }

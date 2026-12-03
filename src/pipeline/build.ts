@@ -124,7 +124,7 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
   }
 }
 
-function buildHtml(
+export function buildHtml(
   project: Project,
   audio: AudioMeta,
   timings: { scene: StoryboardScene; start: number; duration: number }[],

@@ -10,6 +10,7 @@ export interface ChatResult {
   usage: { input: number; output: number };
   latencyMs: number;
   protocol: 'openai' | 'anthropic';
+  finishReason?: string;
 }
 
 export function buildOpenAiBody(
@@ -129,6 +130,7 @@ export class LlmClient {
             },
             latencyMs: Date.now() - started,
             protocol: 'anthropic',
+            finishReason: json.stop_reason ? String(json.stop_reason) : undefined,
           };
         }
         return {
@@ -139,6 +141,9 @@ export class LlmClient {
           },
           latencyMs: Date.now() - started,
           protocol: 'openai',
+          finishReason: json.choices?.[0]?.finish_reason
+            ? String(json.choices[0].finish_reason)
+            : undefined,
         };
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
