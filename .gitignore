@@ -16,6 +16,9 @@ projects/
 .env
 .env.*
 !.env.example
+# Local LLM config (contains the API key); commit llm.example.yaml instead
+config/llm.yaml
+config/llm.*.local.yaml
 
 # OS & editor
 .DS_Store

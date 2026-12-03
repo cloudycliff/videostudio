@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import { run } from '../lib/exec.js';
 import { HF_BIN, GSAP_SRC } from '../lib/paths.js';
 import { exists } from '../lib/fsx.js';
+import { llmConfigStatus } from '../llm/config.js';
 
 interface Check {
   name: string;
@@ -74,6 +75,16 @@ export async function doctor(): Promise<boolean> {
     }
   }
   checks.push({ name: 'chrome', ok: Boolean(chrome), required: true, detail: chrome || '未找到 Chrome' });
+
+  const llm = await llmConfigStatus();
+  checks.push({
+    name: 'llm config',
+    ok: llm.configured,
+    required: false,
+    detail: llm.configured
+      ? `${llm.protocol} · ${llm.baseUrl} · ${llm.model}`
+      : (llm.reason ?? '未配置'),
+  });
 
   console.log('');
   console.log('  Video Director Studio · doctor');

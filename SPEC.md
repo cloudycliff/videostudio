@@ -558,6 +558,23 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 
 `skills/video-director/SKILL.md` 只做两件事：告诉 LLM 当前该跑哪条命令、如何把用户自然语言转成 BRIEF 字段。**状态迁移、文件写入、哈希校验全部由 CLI 完成**，Skill 不承担正确性。
 
+### 9.4 LLM 配置（M1）
+
+LLM 凭据放在本地配置文件 `config/llm.yaml`，**已加入 `.gitignore`，不入库**；结构模板见入库的 `config/llm.example.yaml`。
+
+```yaml
+protocol: openai | anthropic
+baseUrl: https://<relay>/v1
+apiKey: <key>
+models: { planner, coder, reviewer, vision }
+request: { timeoutMs, maxRetries, concurrency }
+budget: { tokensPerProject }
+```
+
+- 密钥只从该文件读取，不写入 `project.json`、日志或构建哈希；`doctor` 只显示协议、地址、模型与是否已配置。
+- `protocol` 决定请求形状：`openai` → `/chat/completions`，`anthropic` → `/messages`。
+- 缺 `apiKey`、`baseUrl` 或 `models.planner` 任一，视为未配置，M1 相关命令拒绝执行。
+
 ---
 
 ## 10. 文件协议
@@ -710,6 +727,7 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **QA 分层**：L0 DOM 几何断言（零 token）→ L1 像素启发式（零 LLM）→ L2 视觉语义（≤ 4k tokens/片）；确定性缺陷不交给视觉模型。
 - ✅ **状态机由 CLI 强制**：Skill 只做调度说明，不承担正确性。
 - ✅ **自用定位**：doctor 只打印命令、不做自动安装与后台更新探测；插件与 UI 后置。
+- ✅ **LLM 配置**：凭据写入本地 `config/llm.yaml`（gitignored），不走环境变量；仓库只保留 `llm.example.yaml`。
 
 ### 待确认
 

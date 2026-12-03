@@ -4,11 +4,14 @@ import { doctor } from './pipeline/doctor.js';
 import { build } from './pipeline/build.js';
 import { status } from './pipeline/status.js';
 import { lintKit, loadKit } from './kit/load.js';
+import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
+import { LlmClient } from './llm/client.js';
 
 const USAGE = `
   video <command> [options]
 
   doctor                    检查环境依赖（node / ffmpeg / edge-tts / hyperframes / chrome）
+  llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
   kit lint <kit-id>         校验一套风格 kit（裸色值、字号字面量、非确定性调用）
   kit show <kit-id>         打印 kit 元数据
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
@@ -25,6 +28,7 @@ async function main(): Promise<number> {
     options: {
       force: { type: 'boolean', default: false },
       quality: { type: 'string', default: 'looks' },
+      models: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -38,6 +42,36 @@ async function main(): Promise<number> {
 
   if (cmd === 'doctor') {
     return (await doctor()) ? 0 : 1;
+  }
+
+  if (cmd === 'llm') {
+    const cfg = await loadLlmConfig();
+    if (!cfg) {
+      const st = await llmConfigStatus();
+      throw new Error(`LLM 未配置：${st.reason ?? 'config/llm.yaml'}`);
+    }
+    const client = new LlmClient(cfg);
+    if (sub === 'models') {
+      const ids = await client.listModels();
+      for (const id of ids) console.log(id);
+      return 0;
+    }
+    if (sub !== 'check') throw new Error(`unknown llm subcommand: ${sub ?? '(none)'}`);
+    console.log(`  protocol  ${cfg.protocol}`);
+    console.log(`  baseUrl   ${cfg.baseUrl}`);
+    console.log(`  model     ${cfg.models.planner}`);
+    const res = await client.chat(
+      [{ role: 'user', content: '请只回复 OK 两个字母，不要解释。' }],
+      { maxTokens: 16 },
+    );
+    console.log(`  reply     ${JSON.stringify(res.text.trim())}`);
+    console.log(`  usage     in ${res.usage.input} / out ${res.usage.output}`);
+    console.log(`  latency   ${res.latencyMs}ms`);
+    if (values.models) {
+      const ids = await client.listModels();
+      console.log(`  models    ${ids.slice(0, 40).join(', ')}${ids.length > 40 ? ' …' : ''}`);
+    }
+    return 0;
   }
 
   if (cmd === 'kit') {
@@ -82,8 +116,10 @@ async function main(): Promise<number> {
 }
 
 main()
-  .then((code) => process.exit(code))
+  .then((code) => {
+    process.exitCode = code;
+  })
   .catch((err: unknown) => {
     console.error(`\n[error] ${err instanceof Error ? err.message : String(err)}\n`);
-    process.exit(1);
+    process.exitCode = 1;
   });

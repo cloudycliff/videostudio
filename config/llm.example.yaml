@@ -1,0 +1,20 @@
+# Copy to config/llm.yaml and fill in your key.
+# config/llm.yaml is gitignored and never committed.
+
+protocol: openai            # openai | anthropic（第三方中转多为 OpenAI 兼容）
+baseUrl: https://baseai.rivergame.net/v1
+apiKey: "sk-..."            # 中转站的 key
+
+models:
+  planner: claude-opus-5-5  # 提纲、台词、合规复核
+  coder: claude-opus-5-5    # 场景内容
+  reviewer: claude-opus-5-5 # 视觉 QA（需要支持图像输入）
+  vision: claude-opus-5-5
+
+request:
+  timeoutMs: 180000
+  maxRetries: 2
+  concurrency: 3
+
+budget:
+  tokensPerProject: 300000
