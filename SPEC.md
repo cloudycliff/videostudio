@@ -575,6 +575,13 @@ budget: { tokensPerProject }
 - `protocol` 决定请求形状：`openai` → `/chat/completions`，`anthropic` → `/messages`。
 - 缺 `apiKey`、`baseUrl` 或 `models.planner` 任一，视为未配置，M1 相关命令拒绝执行。
 
+**成本统计**：
+
+- 每次 LLM 调用追加一行到 `projects/<slug>/reports/llm-usage.jsonl`（模型、purpose、输入/输出 token、单价折算费用、延迟）。
+- 价格默认取中转 `/api/pricing`：`quota = (input × model_ratio + output × model_ratio × completion_ratio) × group_ratio`，`USD = quota / quotaPerUsd`（默认 500000；New API 的 `/v1/dashboard/billing/usage` 返回单位是美分）。
+- 可在 `pricing.models` 用 `inputPerMTok / outputPerMTok` 覆盖，`pricing.source: manual` 时完全不请求远端。
+- `video cost <slug>` 汇总项目费用；`video llm billing` 查看中转账户额度与近 30 天用量；计划卡上同时显示本次 plan 的调用次数与费用。
+
 ---
 
 ## 10. 文件协议

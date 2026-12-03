@@ -5,6 +5,14 @@ import { exists, readText } from '../lib/fsx.js';
 
 export type LlmProtocol = 'openai' | 'anthropic';
 
+export interface PricingConfig {
+  source: 'relay' | 'manual';
+  group: string;
+  quotaPerUsd: number;
+  usdToCny: number;
+  models: Record<string, { inputPerMTok: number; outputPerMTok: number }>;
+}
+
 export interface LlmConfig {
   protocol: LlmProtocol;
   baseUrl: string;
@@ -12,6 +20,7 @@ export interface LlmConfig {
   models: { planner: string; coder: string; reviewer: string; vision: string };
   request: { timeoutMs: number; maxRetries: number; concurrency: number };
   budget: { tokensPerProject: number };
+  pricing: PricingConfig;
 }
 
 export interface LlmConfigStatus {
@@ -46,6 +55,17 @@ export function parseLlmConfig(raw: unknown): LlmConfig | null {
 
   const request = (r.request ?? {}) as Record<string, unknown>;
   const budget = (r.budget ?? {}) as Record<string, unknown>;
+  const pricing = (r.pricing ?? {}) as Record<string, unknown>;
+  const pricingModels = (pricing.models ?? {}) as Record<string, Record<string, unknown>>;
+  const overrides: PricingConfig['models'] = {};
+  for (const [name, v] of Object.entries(pricingModels)) {
+    if (v && typeof v === 'object') {
+      overrides[name] = {
+        inputPerMTok: num(v.inputPerMTok, 0),
+        outputPerMTok: num(v.outputPerMTok, 0),
+      };
+    }
+  }
 
   return {
     protocol,
@@ -58,6 +78,13 @@ export function parseLlmConfig(raw: unknown): LlmConfig | null {
       concurrency: num(request.concurrency, 3, 1),
     },
     budget: { tokensPerProject: num(budget.tokensPerProject, 300_000, 1_000) },
+    pricing: {
+      source: pricing.source === 'manual' ? 'manual' : 'relay',
+      group: String(pricing.group ?? 'personal'),
+      quotaPerUsd: num(pricing.quotaPerUsd, 500_000, 1),
+      usdToCny: num(pricing.usdToCny, 7.2),
+      models: overrides,
+    },
   };
 }
 

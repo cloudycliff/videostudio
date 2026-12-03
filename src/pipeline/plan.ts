@@ -6,6 +6,9 @@ import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../
 import { loadKit, loadComponentAssets, type ComponentAssets } from '../kit/load.js';
 import { loadLlmConfig } from '../llm/config.js';
 import { LlmClient } from '../llm/client.js';
+import type { ChatResult } from '../llm/client.js';
+import { loadPricing, costFor, formatUsd } from '../llm/pricing.js';
+import { appendUsage, type UsageEntry } from '../llm/usage.js';
 import { buildHtml, type AudioMeta, type Project, type StoryboardScene } from './build.js';
 import { scanPlan, type ComplianceReport } from '../compliance/scan.js';
 import { snapshotComposition } from './render.js';
@@ -134,6 +137,7 @@ async function generatePlan(
   prompt: string,
   components: string[],
   rawDir: string,
+  onUsage: (res: ChatResult) => Promise<void>,
 ): Promise<PlanOutput> {
   let lastError = '';
   await ensureDir(rawDir);
@@ -156,6 +160,7 @@ async function generatePlan(
       chars: res.text.length,
       latencyMs: res.latencyMs,
     });
+    await onUsage(res);
     try {
       const plan = PlanSchema.parse(extractJson(res.text));
       semanticCheck(plan, components);
@@ -273,6 +278,22 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   const assets = await loadComponentAssets(kit);
   const style = await readText(path.join(kit.dir, 'STYLE.md'));
   const client = new LlmClient(cfg);
+  const pricing = await loadPricing(cfg);
+  const usage: UsageEntry[] = [];
+  const recordUsage = async (res: ChatResult): Promise<void> => {
+    const entry: UsageEntry = {
+      at: new Date().toISOString(),
+      purpose: 'plan',
+      model: cfg.models.planner,
+      protocol: res.protocol,
+      input: res.usage.input,
+      output: res.usage.output,
+      costUsd: costFor(pricing, cfg, cfg.models.planner, res.usage.input, res.usage.output),
+      latencyMs: res.latencyMs,
+    };
+    usage.push(entry);
+    await appendUsage(pdir, entry);
+  };
 
   const plan = await generatePlan(
     client,
@@ -280,6 +301,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     buildPrompt(project, brief, style, assets),
     Object.keys(assets.schema),
     path.join(pdir, 'reports', 'llm-raw'),
+    recordUsage,
   );
   const { audio, timings } = estimate(project, plan);
 
@@ -310,6 +332,16 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     .map((f) => `- [${f.severity}] ${f.ruleId} · ${f.source}:${f.ref} — ${f.excerpt}`)
     .join('\n');
 
+  const totalIn = usage.reduce((s, e) => s + e.input, 0);
+  const totalOut = usage.reduce((s, e) => s + e.output, 0);
+  const totalCost = usage.reduce((s, e) => s + (e.costUsd ?? 0), 0);
+  const hasCost = usage.some((e) => e.costUsd !== null);
+  const costText = hasCost ? formatUsd(totalCost, cfg) : 'n/a';
+  const overBudget = totalIn + totalOut > cfg.budget.tokensPerProject;
+  if (overBudget) {
+    console.warn(`[plan] 本次调用 ${totalIn + totalOut} tokens，超过预算 ${cfg.budget.tokensPerProject}`);
+  }
+
   const cards: string[] = [
     `# 计划卡 · ${plan.title}`,
     '',
@@ -317,6 +349,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s）`,
     `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
     `- 合规：${report.verdict}（${report.findings.length} 条）`,
+    `- LLM：${usage.length} 次调用 · ${totalIn} in / ${totalOut} out · ${costText}${overBudget ? ' · **超预算**' : ''}`,
     '',
     '## 为什么这样选',
     plan.rationale ?? '（模型未给出说明）',

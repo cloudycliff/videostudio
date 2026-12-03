@@ -10,12 +10,18 @@ import { runProject } from './pipeline/run.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
 import { LlmClient } from './llm/client.js';
+import { fetchBilling } from './llm/billing.js';
+import { readUsage, summarize } from './llm/usage.js';
+import { formatUsd } from './llm/pricing.js';
+import { projectDir } from './lib/paths.js';
 
 const USAGE = `
   video <command> [options]
 
   doctor                    检查环境依赖（node / ffmpeg / edge-tts / hyperframes / chrome）
   llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
+  llm billing               查看中转账户额度与近 30 天用量
+  cost <slug>               汇总该项目的 LLM 调用次数、token 与费用
   init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id]
   plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
@@ -67,6 +73,14 @@ async function main(): Promise<number> {
     if (sub === 'models') {
       const ids = await client.listModels();
       for (const id of ids) console.log(id);
+      return 0;
+    }
+    if (sub === 'billing') {
+      const b = await fetchBilling(cfg);
+      console.log(`  window    last ${b.windowDays} days`);
+      console.log(`  used      $${b.usedUsd.toFixed(2)}`);
+      console.log(`  limit     $${b.softLimitUsd.toFixed(2)} soft / $${b.hardLimitUsd.toFixed(2)} hard`);
+      console.log(`  remaining $${Math.max(0, b.softLimitUsd - b.usedUsd).toFixed(2)}`);
       return 0;
     }
     if (sub !== 'check') throw new Error(`unknown llm subcommand: ${sub ?? '(none)'}`);
@@ -123,6 +137,26 @@ async function main(): Promise<number> {
   if (cmd === 'run') {
     if (!sub) throw new Error('usage: video run <slug>');
     return await runProject(sub);
+  }
+
+  if (cmd === 'cost') {
+    if (!sub) throw new Error('usage: video cost <slug>');
+    const cfg = await loadLlmConfig();
+    const entries = await readUsage(projectDir(sub));
+    const s = summarize(entries);
+    console.log('');
+    console.log(`  ${sub}`);
+    console.log(`  calls     ${s.calls}`);
+    console.log(`  input     ${s.input.toLocaleString()}`);
+    console.log(`  output    ${s.output.toLocaleString()}`);
+    console.log(`  cost      ${formatUsd(s.calls ? s.costUsd : null, cfg ?? undefined)}`);
+    for (const [purpose, v] of Object.entries(s.byPurpose)) {
+      console.log(
+        `    ${purpose.padEnd(8)} ${v.calls} 次 · ${v.input} in / ${v.output} out · ${formatUsd(v.costUsd, cfg ?? undefined)}`,
+      );
+    }
+    console.log('');
+    return 0;
   }
 
   if (cmd === 'kit') {

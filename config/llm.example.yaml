@@ -18,3 +18,15 @@ request:
 
 budget:
   tokensPerProject: 300000
+
+# 计费：默认从转发的 /api/pricing 读取 model_ratio / completion_ratio，
+# 按 quota / quotaPerUsd 折算美元；也可以用 models 手动覆盖每百万 token 单价。
+pricing:
+  source: relay             # relay | manual
+  group: personal
+  quotaPerUsd: 500000
+  usdToCny: 7.2
+  models: {}
+    # claude-opus-5-5:
+    #   inputPerMTok: 2
+    #   outputPerMTok: 10
