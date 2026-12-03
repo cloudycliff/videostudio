@@ -78,8 +78,35 @@ function camel(s: string): string {
   return s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 }
 
+const GENERIC_FAMILIES = new Set([
+  'sans-serif',
+  'serif',
+  'monospace',
+  'system-ui',
+  'cursive',
+  'fantasy',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+]);
+
+function fontFaceCss(t: Tokens): string[] {
+  const names = new Set<string>();
+  for (const stack of Object.values(t.type.families)) {
+    for (const part of stack.split(',')) {
+      const name = part.trim().replace(/^['"]|['"]$/g, '');
+      if (!name || GENERIC_FAMILIES.has(name.toLowerCase())) continue;
+      names.add(name);
+    }
+  }
+  return [...names].map(
+    (name) =>
+      `@font-face { font-family: "${name}"; src: local("${name}"); font-display: block; }`,
+  );
+}
+
 export function tokensToCss(t: Tokens): string {
-  const lines: string[] = [':root {'];
+  const lines: string[] = [...fontFaceCss(t), ':root {'];
   for (const [k, v] of Object.entries(t.color)) lines.push(`  --color-${camel(k)}: ${v};`);
   for (const [k, v] of Object.entries(t.type.families)) lines.push(`  --font-${camel(k)}: ${v};`);
   for (const [k, v] of Object.entries(t.type.scalePx)) lines.push(`  --fs-${camel(k)}: ${v}px;`);

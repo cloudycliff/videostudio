@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { doctor } from './pipeline/doctor.js';
 import { build } from './pipeline/build.js';
@@ -7,6 +8,7 @@ import { initProject } from './pipeline/init.js';
 import { planProject } from './pipeline/plan.js';
 import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
+import { runCheck } from './pipeline/qa.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
 import { LlmClient } from './llm/client.js';
@@ -31,6 +33,7 @@ const USAGE = `
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
                 [--quality draft|looks|delivery]
   status <slug>             查看项目状态与产物
+  qa <slug>                 对已生成的 composition 跑 lint/runtime/layout/contrast 检查
 
   M0 只有这一条主链路：projects/<slug>/{project.json,script.json,storyboard.json} → deliverables/video.mp4
 `;
@@ -157,6 +160,23 @@ async function main(): Promise<number> {
     }
     console.log('');
     return 0;
+  }
+
+  if (cmd === 'qa') {
+    if (!sub) throw new Error('usage: video qa <slug>');
+    const pdir = projectDir(sub);
+    const report = await runCheck(path.join(pdir, 'compositions'), pdir);
+    console.log('');
+    for (const [section, v] of Object.entries(report.bySection)) {
+      console.log(
+        `  ${v.errors === 0 ? '✓' : '✗'} ${section.padEnd(9)} ${v.errors} errors / ${v.warnings} warnings`,
+      );
+    }
+    for (const f of report.findings.slice(0, 20)) {
+      console.log(`    [${f.severity}] ${f.section}/${f.code}: ${f.message.slice(0, 120)}`);
+    }
+    console.log('');
+    return report.ok ? 0 : 5;
   }
 
   if (cmd === 'kit') {

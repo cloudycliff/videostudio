@@ -5,6 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
 import { loadKit, loadComponentAssets, type ComponentAssets } from '../kit/load.js';
 import { loadLlmConfig } from '../llm/config.js';
+import type { LlmConfig } from '../llm/config.js';
 import { LlmClient } from '../llm/client.js';
 import type { ChatResult } from '../llm/client.js';
 import { loadPricing, costFor, formatUsd } from '../llm/pricing.js';
@@ -174,6 +175,71 @@ async function generatePlan(
 
 const q = (x: number, fps: number): number => Math.round(x * fps) / fps;
 
+const RewriteSchema = z.object({
+  lines: z.array(z.object({ id: z.string(), text: z.string().min(1).max(40) })).min(1),
+});
+
+async function rewriteBlockedLines(
+  client: LlmClient,
+  cfg: LlmConfig,
+  plan: PlanOutput,
+  report: ComplianceReport,
+  recordUsage: (res: ChatResult, purpose?: string) => Promise<void>,
+): Promise<{ plan: PlanOutput; changed: number }> {
+  const ids = new Set(
+    report.findings
+      .filter((f) => f.severity === 'block' && f.source === 'script')
+      .map((f) => f.ref),
+  );
+  const targets = plan.lines.filter((l) => ids.has(l.id));
+  if (!targets.length) return { plan, changed: 0 };
+
+  const hits = report.findings
+    .filter((f) => f.severity === 'block' && f.source === 'script' && ids.has(f.ref))
+    .map((f) => `- ${f.ref}: 「${f.excerpt}」 命中 ${f.ruleId}（${f.note ?? ''}）`)
+    .join('\n');
+
+  const prompt = [
+    '以下台词命中合规规则（block），请在不改变原意、长度相近的前提下重写，去掉违规表述。',
+    '',
+    '命中项：',
+    hits,
+    '',
+    '待改写台词：',
+    ...targets.map((l) => `- ${l.id}: ${l.text}`),
+    '',
+    '要求：',
+    '- 每句 12~22 个汉字，保持口语化，陈述事实或机制。',
+    '- 只改写列出的 id，不新增、不删除。',
+    '- 只输出 JSON：{"lines":[{"id":"L03","text":"..."}]}',
+  ].join('\n');
+
+  const res = await client.chat(
+    [
+      { role: 'system', content: '你是中文文案合规编辑。只输出严格 JSON，不要解释。' },
+      { role: 'user', content: prompt },
+    ],
+    { model: cfg.models.planner, maxTokens: 2048, temperature: 0.2 },
+  );
+  await recordUsage(res, 'compliance');
+
+  const parsed = RewriteSchema.parse(extractJson(res.text));
+  const byId = new Map(parsed.lines.map((l) => [l.id, l.text]));
+  let changed = 0;
+  const lines = plan.lines.map((l) => {
+    const next = byId.get(l.id);
+    if (next && next !== l.text) {
+      changed += 1;
+      return { ...l, text: next };
+    }
+    return l;
+  });
+  if (changed < targets.length) {
+    throw new Error(`自动改写只覆盖了 ${changed}/${targets.length} 行`);
+  }
+  return { plan: { ...plan, lines }, changed };
+}
+
 function estimate(project: PlanProject, plan: PlanOutput): { audio: AudioMeta; timings: { scene: StoryboardScene; start: number; duration: number }[] } {
   const fps = project.fps;
   let cursor = 0;
@@ -280,10 +346,10 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   const client = new LlmClient(cfg);
   const pricing = await loadPricing(cfg);
   const usage: UsageEntry[] = [];
-  const recordUsage = async (res: ChatResult): Promise<void> => {
+  const recordUsage = async (res: ChatResult, purpose = 'plan'): Promise<void> => {
     const entry: UsageEntry = {
       at: new Date().toISOString(),
-      purpose: 'plan',
+      purpose,
       model: cfg.models.planner,
       protocol: res.protocol,
       input: res.usage.input,
@@ -295,7 +361,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     await appendUsage(pdir, entry);
   };
 
-  const plan = await generatePlan(
+  let plan = await generatePlan(
     client,
     cfg.models.planner,
     buildPrompt(project, brief, style, assets),
@@ -303,6 +369,26 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     path.join(pdir, 'reports', 'llm-raw'),
     recordUsage,
   );
+
+  let report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
+  let rewritten = 0;
+  for (let round = 0; round < 2 && report.verdict === 'block'; round++) {
+    const hasScriptBlock = report.findings.some(
+      (f) => f.severity === 'block' && f.source === 'script',
+    );
+    if (!hasScriptBlock) break;
+    try {
+      const fixed = await rewriteBlockedLines(client, cfg, plan, report, recordUsage);
+      if (fixed.changed === 0) break;
+      plan = fixed.plan;
+      rewritten += fixed.changed;
+    } catch (err) {
+      console.warn(`[plan] 自动改写失败：${err instanceof Error ? err.message : String(err)}`);
+      break;
+    }
+    report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
+  }
+
   const { audio, timings } = estimate(project, plan);
 
   await ensureDir(path.join(pdir, 'plan'));
@@ -312,8 +398,6 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     lines: plan.lines.map((l) => ({ id: l.id, text: l.text, pauseAfterS: l.pauseAfterS ?? 0.3 })),
   });
   await writeJson(path.join(pdir, 'storyboard.json'), { schemaVersion: 1, scenes: plan.scenes });
-
-  const report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
 
   project.approval = null;
   project.state = 'COMPLIANCE_CHECKED';
@@ -349,6 +433,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s）`,
     `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
     `- 合规：${report.verdict}（${report.findings.length} 条）`,
+    `- 合规改写：${rewritten ? `${rewritten} 行` : '未触发'}`,
     `- LLM：${usage.length} 次调用 · ${totalIn} in / ${totalOut} out · ${costText}${overBudget ? ' · **超预算**' : ''}`,
     '',
     '## 为什么这样选',

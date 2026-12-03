@@ -38,5 +38,7 @@ export async function runProject(slug: string): Promise<number> {
   }
 
   await build(slug);
+  project.state = 'DELIVERED';
+  await writeJson(file, project);
   return 0;
 }

@@ -6,6 +6,7 @@ import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
 import { renderComposition, buildBgm, mixAudio, muxVideo, probeDuration } from './render.js';
+import { runCheck } from './qa.js';
 
 export interface Project {
   schemaVersion: number;
@@ -135,7 +136,7 @@ export function buildHtml(
       const tpl = componentTexts[`${t.scene.component}.html`];
       if (!tpl) throw new Error(`component template missing: ${t.scene.component}.html`);
       return [
-        `<section class="scene clip" data-scene="${t.scene.id}" data-start="${t.start.toFixed(3)}" data-duration="${t.duration.toFixed(3)}" data-track-index="0">`,
+        `<section id="scene-${t.scene.id}" class="scene clip" data-scene="${t.scene.id}" data-start="${t.start.toFixed(3)}" data-duration="${t.duration.toFixed(3)}" data-track-index="0">`,
         '  <div class="scene-glow"></div>',
         fill(tpl, varsFor(t.scene)),
         '</section>',
@@ -147,13 +148,17 @@ export function buildHtml(
     ? audio.lines
         .map(
           (l) =>
-            `<div class="caption" data-caption="${l.id}" data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
+            `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
         )
         .join('\n')
     : '';
 
   const enters = timings
-    .map((t) => `enter('[data-scene="${t.scene.id}"] .anim', ${(t.start + 0.08).toFixed(3)});`)
+    .map((t, i) =>
+      i === 0
+        ? `enterVisible('[data-scene="${t.scene.id}"] .anim', 0);`
+        : `enter('[data-scene="${t.scene.id}"] .anim', ${(t.start + 0.08).toFixed(3)});`,
+    )
     .join('\n');
   const captionTweens = project.audio.voiceover
     ? audio.lines
@@ -195,6 +200,11 @@ ${captionsHtml}
       if (!nodes.length) return;
       tl.fromTo(nodes, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out", stagger: 0.06 }, at);
     };
+    const enterVisible = (sel, at) => {
+      const nodes = Array.from(document.querySelectorAll(sel));
+      if (!nodes.length) return;
+      tl.fromTo(nodes, { opacity: 1, y: 10 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out", stagger: 0.06 }, at);
+    };
 ${enters}
 ${captionTweens}
     tl.seek(0);
@@ -211,16 +221,6 @@ export interface BuildResult {
   inputHash: string;
   durationS: number;
 }
-
-async function setState(pdir: string, state: string): Promise<void> {
-  const file = path.join(pdir, 'project.json');
-  const project = await readJson<Project>(file);
-  if (project.state !== state) {
-    project.state = state;
-    await writeJson(file, project);
-  }
-}
-
 export async function build(
   slug: string,
   opts: { force?: boolean; quality?: string } = {},
@@ -298,12 +298,17 @@ export async function build(
     const prev = await readJson<{ inputHash?: string }>(reportPath);
     if (prev.inputHash === inputHash) {
       console.log(`[build] cache hit ${inputHash.slice(0, 18)}… -> ${outFile}`);
-      await setState(pdir, 'DELIVERED');
       return { cacheHit: true, output: outFile, inputHash, durationS: audio.durationS };
     }
   }
 
   const rawVideo = path.join(pdir, 'renders', 'raw.mp4');
+  const qa = await runCheck(compDir, pdir);
+  if (!qa.ok) {
+    throw new Error(
+      `QA 技术检查失败：${qa.errors} 个错误，详见 reports/qa-technical.json`,
+    );
+  }
   await renderComposition(compDir, rawVideo, opts.quality ?? 'looks', project.fps);
 
   const bgmPath = path.join(pdir, 'audio', 'bgm.wav');
@@ -326,8 +331,6 @@ export async function build(
     cacheHit: false,
     llmCalls: 0,
   });
-
-  await setState(pdir, 'DELIVERED');
 
   return { cacheHit: false, output: outFile, inputHash, durationS: videoDuration };
 }
