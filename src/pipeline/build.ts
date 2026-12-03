@@ -111,7 +111,7 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
           else if (r === hotRow || c === hotCol) cls += ' hot-1';
           const val =
             r === hotRow || c === hotCol ? (0.4 + 0.1 * ((r * 3 + c) % 6)).toFixed(1) : '';
-          cells.push(`<div class="${cls}">${val}</div>`);
+          cells.push(`<div class="${cls}" data-layout-ignore>${val}</div>`);
         }
       }
       return {
@@ -320,7 +320,7 @@ async function renderSceneClips(
     const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts);
     const key = sha256(
       [
-        'm2.3',
+        'm2.4',
         kitRaw,
         css,
         sceneHtml,
@@ -424,7 +424,7 @@ export async function build(
 
   const inputHash = sha256(
     [
-      'm2.3',
+      'm2.4',
       kit.tokensRaw,
       css,
       componentFiles.map((f) => f + '\u0000' + componentTexts[f]).join('\n'),
