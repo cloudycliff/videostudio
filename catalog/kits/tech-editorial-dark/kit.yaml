@@ -1,0 +1,20 @@
+id: tech-editorial-dark
+name: 深色科技编辑风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [tech, ai, science, explainer]
+aspectRatios: [16:9]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+bestFor: 科技/AI 科普、概念解释、架构与机制拆解
+avoidFor: 儿童绘本、暖色生活叙事
+fonts: [Microsoft YaHei, Cascadia Mono]
+provenance:
+  origin: 自研（v1 首批精校）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png
