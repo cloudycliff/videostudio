@@ -7,6 +7,8 @@ import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
 import { renderComposition, buildBgm, mixAudio, muxVideo, probeDuration } from './render.js';
 import { runCheck } from './qa.js';
+import { runVisualQa } from './visualQa.js';
+import { loadLlmConfig } from '../llm/config.js';
 
 export interface Project {
   schemaVersion: number;
@@ -280,7 +282,7 @@ export async function build(
 
   const inputHash = sha256(
     [
-      'm0.1',
+      'm2.2',
       kit.tokensRaw,
       css,
       componentFiles.map((f) => f + '\u0000' + componentTexts[f]).join('\n'),
@@ -308,6 +310,31 @@ export async function build(
     throw new Error(
       `QA 技术检查失败：${qa.errors} 个错误，详见 reports/qa-technical.json`,
     );
+  }
+
+  const llmCfg = await loadLlmConfig();
+  if (llmCfg?.qa.visual) {
+    const midpoints = timings.map((t) => t.start + t.duration / 2);
+    const labels = timings.map(
+      (t, i) => `${t.scene.id} @ ${midpoints[i].toFixed(1)}s`,
+    );
+    const visual = await runVisualQa({
+      compDir,
+      projectDir: pdir,
+      cfg: llmCfg,
+      times: midpoints,
+      labels,
+    });
+    if (visual?.error) console.warn(`[qa] 视觉检查未完成：${visual.error}`);
+    if (visual && !visual.ok) {
+      const blocked = visual.issues.filter((i) => i.severity === 'block').length;
+      if (llmCfg.qa.blockOnVisual) {
+        throw new Error(`视觉 QA 阻断：${blocked} 项，详见 reports/qa-visual.json`);
+      }
+      console.warn(
+        `[qa] 视觉检查有 ${blocked} 项阻断级问题（未拦截，见 reports/qa-visual.json）`,
+      );
+    }
   }
   await renderComposition(compDir, rawVideo, opts.quality ?? 'looks', project.fps);
 

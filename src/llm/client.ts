@@ -1,8 +1,12 @@
 import type { LlmConfig } from './config.js';
 
+export type ContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: string; base64: string };
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | ContentPart[];
 }
 
 export interface ChatResult {
@@ -11,6 +15,7 @@ export interface ChatResult {
   latencyMs: number;
   protocol: 'openai' | 'anthropic';
   finishReason?: string;
+  raw?: unknown;
 }
 
 export function buildOpenAiBody(
@@ -21,7 +26,20 @@ export function buildOpenAiBody(
 ): Record<string, unknown> {
   return {
     model,
-    messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    messages: messages.map((m) => ({
+      role: m.role,
+      content:
+        typeof m.content === 'string'
+          ? m.content
+          : m.content.map((p) =>
+              p.type === 'text'
+                ? { type: 'text', text: p.text }
+                : {
+                    type: 'image_url',
+                    image_url: { url: `data:${p.mediaType};base64,${p.base64}` },
+                  },
+            ),
+    })),
     temperature,
     max_tokens: maxTokens,
   };
@@ -33,9 +51,16 @@ export function buildAnthropicBody(
   maxTokens = 256,
   temperature = 0,
 ): Record<string, unknown> {
+  const textOf = (m: ChatMessage): string =>
+    typeof m.content === 'string'
+      ? m.content
+      : m.content
+          .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+          .map((p) => p.text)
+          .join('\n\n');
   const system = messages
     .filter((m) => m.role === 'system')
-    .map((m) => m.content)
+    .map(textOf)
     .join('\n\n');
   const body: Record<string, unknown> = {
     model,
@@ -43,7 +68,20 @@ export function buildAnthropicBody(
     temperature,
     messages: messages
       .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role, content: m.content })),
+      .map((m) => ({
+        role: m.role,
+        content:
+          typeof m.content === 'string'
+            ? m.content
+            : m.content.map((p) =>
+                p.type === 'text'
+                  ? { type: 'text', text: p.text }
+                  : {
+                      type: 'image',
+                      source: { type: 'base64', media_type: p.mediaType, data: p.base64 },
+                    },
+              ),
+      })),
   };
   if (system) body.system = system;
   return body;
@@ -131,6 +169,7 @@ export class LlmClient {
             latencyMs: Date.now() - started,
             protocol: 'anthropic',
             finishReason: json.stop_reason ? String(json.stop_reason) : undefined,
+            raw: json,
           };
         }
         return {
@@ -144,6 +183,7 @@ export class LlmClient {
           finishReason: json.choices?.[0]?.finish_reason
             ? String(json.choices[0].finish_reason)
             : undefined,
+          raw: json,
         };
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));

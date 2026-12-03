@@ -30,3 +30,10 @@ pricing:
     # claude-opus-5-5:
     #   inputPerMTok: 2
     #   outputPerMTok: 10
+
+# 视觉 QA：默认每个场景中点抽一帧，最多 8 帧（2 张四宫格），
+# 正常片约 4k tokens；没有视觉模型时会记录错误并跳过，不阻断出片。
+qa:
+  visual: true
+  maxFrames: 4
+  blockOnVisual: false      # true 时，block 级视觉问题会中止构建

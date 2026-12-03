@@ -13,6 +13,12 @@ export interface PricingConfig {
   models: Record<string, { inputPerMTok: number; outputPerMTok: number }>;
 }
 
+export interface QaConfig {
+  visual: boolean;
+  maxFrames: number;
+  blockOnVisual: boolean;
+}
+
 export interface LlmConfig {
   protocol: LlmProtocol;
   baseUrl: string;
@@ -21,6 +27,7 @@ export interface LlmConfig {
   request: { timeoutMs: number; maxRetries: number; concurrency: number };
   budget: { tokensPerProject: number };
   pricing: PricingConfig;
+  qa: QaConfig;
 }
 
 export interface LlmConfigStatus {
@@ -56,6 +63,7 @@ export function parseLlmConfig(raw: unknown): LlmConfig | null {
   const request = (r.request ?? {}) as Record<string, unknown>;
   const budget = (r.budget ?? {}) as Record<string, unknown>;
   const pricing = (r.pricing ?? {}) as Record<string, unknown>;
+  const qa = (r.qa ?? {}) as Record<string, unknown>;
   const pricingModels = (pricing.models ?? {}) as Record<string, Record<string, unknown>>;
   const overrides: PricingConfig['models'] = {};
   for (const [name, v] of Object.entries(pricingModels)) {
@@ -84,6 +92,11 @@ export function parseLlmConfig(raw: unknown): LlmConfig | null {
       quotaPerUsd: num(pricing.quotaPerUsd, 500_000, 1),
       usdToCny: num(pricing.usdToCny, 7.2),
       models: overrides,
+    },
+    qa: {
+      visual: qa.visual !== false,
+      maxFrames: num(qa.maxFrames, 4, 1),
+      blockOnVisual: qa.blockOnVisual === true,
     },
   };
 }

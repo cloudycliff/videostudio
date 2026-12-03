@@ -10,6 +10,7 @@ import { LlmClient } from '../llm/client.js';
 import type { ChatResult } from '../llm/client.js';
 import { loadPricing, costFor, formatUsd } from '../llm/pricing.js';
 import { appendUsage, type UsageEntry } from '../llm/usage.js';
+import { extractJson } from '../llm/json.js';
 import { buildHtml, type AudioMeta, type Project, type StoryboardScene } from './build.js';
 import { scanPlan, type ComplianceReport } from '../compliance/scan.js';
 import { snapshotComposition } from './render.js';
@@ -56,15 +57,6 @@ const SYSTEM = [
   '你是一位中文短视频导演。根据 brief 与给定的风格 kit，输出一份可直接渲染的解说视频方案。',
   '只输出严格 JSON 对象：不要 Markdown、不要代码块、不要任何解释文字。',
 ].join('\n');
-
-function extractJson(text: string): unknown {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = fenced ? fenced[1] : text;
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('输出中没有 JSON 对象');
-  return JSON.parse(body.slice(start, end + 1));
-}
 
 function semanticCheck(plan: PlanOutput, components: string[]): void {
   const lineIds = new Set<string>();

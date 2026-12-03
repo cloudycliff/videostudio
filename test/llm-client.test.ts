@@ -19,3 +19,42 @@ test('anthropic body lifts system out of messages', () => {
   assert.equal(body.system, 'be brief');
   assert.deepEqual(body.messages, [{ role: 'user', content: 'hello' }]);
 });
+
+test('openai body maps image parts to data URLs', () => {
+  const body = buildOpenAiBody(
+    'm',
+    [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'look' },
+          { type: 'image', mediaType: 'image/jpeg', base64: 'AAA' },
+        ],
+      },
+    ],
+    32,
+    0,
+  ) as any;
+  assert.deepEqual(body.messages[0].content[1], {
+    type: 'image_url',
+    image_url: { url: 'data:image/jpeg;base64,AAA' },
+  });
+});
+
+test('anthropic body maps image parts to base64 blocks', () => {
+  const body = buildAnthropicBody(
+    'm',
+    [
+      {
+        role: 'user',
+        content: [{ type: 'image', mediaType: 'image/jpeg', base64: 'AAA' }],
+      },
+    ],
+    32,
+    0,
+  ) as any;
+  assert.deepEqual(body.messages[0].content[0], {
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data: 'AAA' },
+  });
+});
