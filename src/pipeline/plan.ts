@@ -270,8 +270,10 @@ function estimate(project: PlanProject, plan: PlanOutput): { audio: AudioMeta; t
     const end = Math.max(...ls.map((l) => l.endS));
     return { scene, start, duration: Math.max(0.8, end - start) };
   });
-  const last = timings[timings.length - 1];
-  if (last) last.duration = Math.max(last.duration, durationS - last.start);
+  for (let i = 0; i < timings.length; i++) {
+    const nextStart = i + 1 < timings.length ? timings[i + 1].start : durationS;
+    timings[i].duration = Math.max(0.8, nextStart - timings[i].start);
+  }
   return { audio, timings };
 }
 

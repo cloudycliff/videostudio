@@ -5,7 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
-import { renderComposition, buildBgm, mixAudio, muxVideo, probeDuration } from './render.js';
+import { renderComposition, buildBgm, mixAudio, muxVideo, probeDuration, concatClips } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
 import { loadLlmConfig } from '../llm/config.js';
@@ -223,6 +223,145 @@ export interface BuildResult {
   inputHash: string;
   durationS: number;
 }
+
+interface Timing {
+  scene: StoryboardScene;
+  start: number;
+  duration: number;
+}
+
+function buildSceneHtml(
+  project: Project,
+  audio: AudioMeta,
+  timing: Timing,
+  componentTexts: Record<string, string>,
+): string {
+  const tpl = componentTexts[`${timing.scene.component}.html`];
+  if (!tpl) throw new Error(`component template missing: ${timing.scene.component}.html`);
+  const rel = (s: number): number => Math.max(0, s - timing.start);
+  const sceneLines = project.audio.voiceover
+    ? audio.lines.filter((l) => timing.scene.lineIds.includes(l.id))
+    : [];
+  const captionsHtml = sceneLines
+    .map((l) => {
+      const start = rel(l.startS);
+      const end = Math.min(timing.duration, rel(l.endS));
+      return `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-start="${start.toFixed(3)}" data-duration="${Math.max(0.1, end - start).toFixed(3)}">${esc(l.text)}</div>`;
+    })
+    .join('\n');
+  const captionTweens = sceneLines
+    .map(
+      (l) =>
+        `tl.fromTo('[data-caption="${l.id}"]', { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "power2.out" }, ${rel(l.startS).toFixed(3)});`,
+    )
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="zh" data-resolution="landscape">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=${project.width}, height=${project.height}" />
+  <link rel="stylesheet" href="kit.css" />
+  <script src="vendor/gsap.min.js"></script>
+</head>
+<body>
+  <div id="root"
+       data-composition-id="main"
+       data-start="0"
+       data-duration="${timing.duration.toFixed(3)}"
+       data-width="${project.width}"
+       data-height="${project.height}"
+       data-fps="${project.fps}">
+    <div class="grid-bg"></div>
+    <div class="vignette"></div>
+    <section id="scene-${timing.scene.id}" class="scene clip" data-scene="${timing.scene.id}" data-start="0" data-duration="${timing.duration.toFixed(3)}" data-track-index="0">
+      <div class="scene-glow"></div>
+${fill(tpl, varsFor(timing.scene))}
+    </section>
+    <div class="caption-layer">
+${captionsHtml}
+    </div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    const nodes = Array.from(document.querySelectorAll('[data-scene="${timing.scene.id}"] .anim'));
+    if (nodes.length) {
+      tl.fromTo(nodes, { opacity: 1, y: 10 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out", stagger: 0.06 }, 0);
+    }
+${captionTweens}
+    tl.seek(0);
+    window.__timelines["main"] = tl;
+  </script>
+</body>
+</html>
+`;
+}
+
+async function renderSceneClips(
+  pdir: string,
+  project: Project,
+  audio: AudioMeta,
+  timings: Timing[],
+  componentTexts: Record<string, string>,
+  css: string,
+  kitRaw: string,
+  quality: string,
+  force: boolean,
+): Promise<{ clips: string[]; rendered: number; reused: number }> {
+  const clips: string[] = [];
+  let rendered = 0;
+  let reused = 0;
+  const clipDir = path.join(pdir, 'renders', 'scenes');
+  const compRoot = path.join(pdir, 'renders', 'scene-comps');
+  await ensureDir(clipDir);
+
+  for (const timing of timings) {
+    const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts);
+    const key = sha256(
+      [
+        'm2.3',
+        kitRaw,
+        css,
+        sceneHtml,
+        timing.scene.id,
+        timing.start.toFixed(3),
+        timing.duration.toFixed(3),
+        String(project.fps),
+      ].join('\u0000'),
+    ).replace('sha256:', '');
+    const clip = path.join(clipDir, `${key}.mp4`);
+    clips.push(clip);
+    if (!force && (await exists(clip))) {
+      reused += 1;
+      continue;
+    }
+
+    const compDir = path.join(compRoot, key);
+    await ensureDir(path.join(compDir, 'vendor'));
+    await fs.copyFile(GSAP_SRC, path.join(compDir, 'vendor', 'gsap.min.js'));
+    await writeText(path.join(compDir, 'kit.css'), css);
+    await writeText(path.join(compDir, 'index.html'), sceneHtml);
+    await writeJson(path.join(compDir, 'hyperframes.json'), {
+      $schema: 'https://hyperframes.heygen.com/schema/hyperframes.json',
+      paths: { components: 'components', assets: 'assets' },
+    });
+    await writeJson(path.join(compDir, 'meta.json'), {
+      id: `${project.slug}-${timing.scene.id}`,
+      name: `${project.slug}-${timing.scene.id}`,
+      createdAt: '1970-01-01T00:00:00.000Z',
+    });
+    await renderComposition(compDir, clip, quality, project.fps, false);
+    // Windows may keep a handle on Chrome's state briefly; cleanup is best-effort.
+    await fs.rm(compDir, { recursive: true, force: true }).catch(() => {});
+    rendered += 1;
+    console.log(
+      `[build] scene ${timing.scene.id} rendered (${timing.duration.toFixed(1)}s)`,
+    );
+  }
+
+  return { clips, rendered, reused };
+}
 export async function build(
   slug: string,
   opts: { force?: boolean; quality?: string } = {},
@@ -252,9 +391,12 @@ export async function build(
     const end = Math.max(...lines.map((l) => l.endS));
     return { scene, start, duration: Math.max(0.8, end - start) };
   });
-  // The final scene holds until the audio ends; otherwise the tail renders black.
-  const last = timings[timings.length - 1];
-  if (last) last.duration = Math.max(last.duration, audio.durationS - last.start);
+  // Each scene owns the gap until the next scene starts; otherwise per-scene
+  // clips drop the pauses and the concatenated video drifts out of sync.
+  for (let i = 0; i < timings.length; i++) {
+    const nextStart = i + 1 < timings.length ? timings[i + 1].start : audio.durationS;
+    timings[i].duration = Math.max(0.8, nextStart - timings[i].start);
+  }
 
   const compSrcDir = path.join(kit.dir, 'components');
   const cssRaw = await readText(path.join(compSrcDir, 'components.css'));
@@ -282,7 +424,7 @@ export async function build(
 
   const inputHash = sha256(
     [
-      'm2.2',
+      'm2.3',
       kit.tokensRaw,
       css,
       componentFiles.map((f) => f + '\u0000' + componentTexts[f]).join('\n'),
@@ -336,7 +478,20 @@ export async function build(
       );
     }
   }
-  await renderComposition(compDir, rawVideo, opts.quality ?? 'looks', project.fps);
+  const scenes = await renderSceneClips(
+    pdir,
+    project,
+    audio,
+    timings,
+    componentTexts,
+    css,
+    kit.tokensRaw,
+    opts.quality ?? 'looks',
+    Boolean(opts.force),
+  );
+  const expected = timings.reduce((s, t) => s + t.duration, 0);
+  await concatClips(scenes.clips, rawVideo, expected, project.fps);
+  console.log(`[build] scenes rendered=${scenes.rendered} reused=${scenes.reused}`);
 
   const bgmPath = path.join(pdir, 'audio', 'bgm.wav');
   const mixPath = path.join(pdir, 'audio', 'mix.wav');
@@ -357,6 +512,7 @@ export async function build(
     quality: opts.quality ?? 'looks',
     cacheHit: false,
     llmCalls: 0,
+    scenes: { rendered: scenes.rendered, reused: scenes.reused },
   });
 
   return { cacheHit: false, output: outFile, inputHash, durationS: videoDuration };

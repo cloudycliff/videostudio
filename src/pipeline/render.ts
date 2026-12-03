@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { ensureDir } from '../lib/fsx.js';
+import { ensureDir, writeText } from '../lib/fsx.js';
 import { run, runOrThrow } from '../lib/exec.js';
 import { HF_BIN } from '../lib/paths.js';
 
@@ -9,16 +9,58 @@ export async function renderComposition(
   outFile: string,
   quality: string,
   fps: number,
+  verbose = true,
 ): Promise<void> {
   await ensureDir(path.dirname(outFile));
   const res = await run(
     process.execPath,
     [HF_BIN, 'render', compDir, '-o', outFile, '-q', quality, '-f', String(fps)],
-    { cwd: compDir, verbose: true },
+    { cwd: compDir, verbose },
   );
   if (res.code !== 0) {
     throw new Error(`hyperframes render failed (${res.code})\n${res.stderr.slice(-4000)}`);
   }
+}
+
+export async function concatClips(
+  clips: string[],
+  outFile: string,
+  expectedDurationS: number,
+  fps: number,
+): Promise<void> {
+  if (!clips.length) throw new Error('no scene clips to concat');
+  await ensureDir(path.dirname(outFile));
+  const list = path.join(path.dirname(outFile), 'concat.txt');
+  const body =
+    clips
+      .map((c) => `file '${c.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`)
+      .join('\n') + '\n';
+  await writeText(list, body);
+
+  const copy = await run(
+    'ffmpeg',
+    [
+      '-hide_banner', '-loglevel', 'error', '-y',
+      '-f', 'concat', '-safe', '0', '-i', list,
+      '-c', 'copy', '-movflags', '+faststart',
+      outFile,
+    ],
+  );
+  if (copy.code === 0) {
+    const d = await probeDuration(outFile).catch(() => 0);
+    if (Math.abs(d - expectedDurationS) <= 1.0) return;
+  }
+
+  await runOrThrow(
+    'ffmpeg',
+    [
+      '-hide_banner', '-loglevel', 'error', '-y',
+      '-f', 'concat', '-safe', '0', '-i', list,
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
+      '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart',
+      outFile,
+    ],
+  );
 }
 
 export async function snapshotComposition(
