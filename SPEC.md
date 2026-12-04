@@ -205,7 +205,7 @@ preview: preview/frame-01.png
 
 ### 3.5 风格的候选与选择
 
-- 当前已实现 **3 套**：`tech-editorial-dark`（暗色科技编辑）、`warm-paper-desk`（暖色纸面讲解）、`lineart-whiteboard`（手绘线稿）。覆盖暗色 / 暖色 / 手绘三种视觉方向；后续见 §3.7。
+- 当前已实现 **4 套**：`tech-editorial-dark`（暗色科技编辑）、`warm-paper-desk`（暖色纸面讲解）、`lineart-whiteboard`（手绘线稿）、`blackgold-glow`（暗金商业）。覆盖暗色 / 暖色 / 手绘 / 暗金四种视觉方向；后续见 §3.7。
 - 选择在 `plan` 阶段完成，输出**一个** kit 与理由：显式指定优先；`--style auto` 时按 `kit.yaml` 的 `keywords`、画幅、语言、音频模式确定性打分取 Top 1（实现见 `src/kit/select.ts`）。
 - 多风格对比（原 Bake-off）降级为可选命令 `video explore <slug> --kits a,b,c`：每套各出 1 帧拼图，供人调试用，**不进入默认流水线**。
 
@@ -215,8 +215,8 @@ preview: preview/frame-01.png
 |---|---|---|---|---|---|
 | 1 | `tech-editorial-dark` | 深色科技编辑、网格与代码感 | 科技 / AI / 机制拆解 | hyperframes | ✅ 已完成 0.1.0 |
 | 2 | `warm-paper-desk` | 暖色纸面、衬线标题、便签卡片 | 教程 / 方法论 / 知识讲解 | hyperframes | ✅ 已完成 0.1.0 |
-| 3 | `blackgold-glow` | 近黑 + 暖金、粒子与电影字幕 | 商业 / 博弈 / 观点 | hyperframes | ⏳ 下一套（优先） |
-| 4 | `lamplight-history` | 暖夜灯火、卷轴与历史推演 | 历史 / 人文 / 制度 | hyperframes | ⏳ 待做 |
+| 3 | `blackgold-glow` | 近黑 + 暖金、粒子与电影字幕 | 商业 / 博弈 / 观点 | hyperframes | ✅ 已完成 0.1.0 |
+| 4 | `lamplight-history` | 暖夜灯火、卷轴与历史推演 | 历史 / 人文 / 制度 | hyperframes | ⏳ 下一套（优先） |
 | 5 | `lineart-whiteboard` | 手绘线稿、轻松高节奏 | 泛科普 / 历史速览 | hyperframes | ✅ 已完成 0.1.0 |
 | 6 | `anatomy-isometric` | 等距剖面、零件爆炸图 | 机械 / 硬件原理 | hyperframes（anatomy） | ⏳ 待做 |
 | 7 | `inkworks-blueprint-3d` | 3D 工程制图线稿 | 3D 机械 / 精密装置 | inkworks | ⏸ 已降级（旁路引擎） |
@@ -765,6 +765,7 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **LLM 配置**：凭据写入本地 `config/llm.yaml`（gitignored），不走环境变量；仓库只保留 `llm.example.yaml`。
 - ✅ **第二套 kit**：选 `warm-paper-desk`（暖色纸面），与暗色科技形成明显区分；已实测 `m2-warm` 全链路。
 - ✅ **第三套 kit**：`lineart-whiteboard`（手绘线稿）已实现并出片；三种视觉方向（暗色 / 暖色 / 手绘）互补。
+- ✅ **第四套 kit**：`blackgold-glow`（暗金商业）已实现并出片；四套覆盖暗色科技、暖色纸面、手绘、暗金商业。
 
 ### 待确认
 
