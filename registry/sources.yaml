@@ -1,0 +1,22 @@
+version: 1
+sources:
+  - id: lemo-opuscar
+    repo: lemomo-ai/lemo-opuscar
+    branch: main
+    pin: ""
+    enabled: true
+  - id: weilanx-claude-videos
+    repo: Azure12355/weilanx-claude-videos
+    branch: main
+    pin: ""
+    enabled: true
+  - id: awesome-opus5-5-videos
+    repo: yihui-dev/awesome-opus5-5-videos
+    branch: main
+    pin: ""
+    enabled: true
+  - id: opus-video-prompts
+    repo: joeseesun/opus-video-prompts
+    branch: main
+    pin: ""
+    enabled: true

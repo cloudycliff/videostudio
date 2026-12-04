@@ -733,7 +733,7 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 **内容**：`video distill`、远程源 pin 同步、`video doctor`、用户自备音乐。
 
-**状态**：`video distill` 已实现（参考图 → 调色板 → kit，自动 lint，实测通过）；远程源 pin 同步、doctor 安装命令、自备音乐未做。
+**状态**：`video distill` 与远程源 pin 同步已实现（`sources list/status/sync`，按 SHA 下载并缓存）；doctor 安装命令、自备音乐未做。
 
 **DoD**：一个外部参考仓库中的案例，经 `distill` 产出通过 lint 的 kit，并成功出一支片。
 

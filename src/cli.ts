@@ -10,6 +10,7 @@ import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
 import { runCheck } from './pipeline/qa.js';
 import { distill } from './pipeline/distill.js';
+import { loadSources, loadLock, syncSource, sourceStatus } from './sources/registry.js';
 import { loadRules, scanText, verdictOf } from './compliance/scan.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
@@ -39,6 +40,9 @@ const USAGE = `
   compliance <text>         用当前规则包扫描一段文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
                              [--base tech-editorial-dark] [--name "..."] [--force]
+  sources list              查看远程风格源与已锁定的 commit
+  sources status            对比本地锁与远端分支 HEAD
+  sources sync [id]         按 pin/SHA 拉取并解压到 .cache/sources（--force 重下）
 
   M0 只有这一条主链路：projects/<slug>/{project.json,script.json,storyboard.json} → deliverables/video.mp4
 `;
@@ -213,6 +217,53 @@ async function main(): Promise<number> {
     });
     console.log(`[distill] ${res.profile.name} -> ${res.dir}`);
     return 0;
+  }
+
+  if (cmd === 'sources') {
+    const sources = await loadSources();
+    const lock = await loadLock();
+    if (!sub || sub === 'list') {
+      for (const s of sources) {
+        const l = lock[s.id];
+        console.log(
+          `  ${s.id.padEnd(24)} ${s.repo.padEnd(40)} ${(s.pin ? `pin ${s.pin.slice(0, 8)}` : s.branch).padEnd(12)} ${l ? `locked ${l.sha.slice(0, 8)}` : 'not synced'}`,
+        );
+      }
+      return 0;
+    }
+    if (sub === 'status') {
+      for (const s of sources.filter((x) => x.enabled)) {
+        const st = await sourceStatus(s);
+        const lockedSha = st.locked?.sha?.slice(0, 8) ?? '-';
+        const remoteSha = st.remote?.slice(0, 8) ?? '-';
+        const state = st.error
+          ? `error: ${st.error}`
+          : st.locked?.sha === st.remote
+            ? 'up-to-date'
+            : 'behind';
+        console.log(`  ${s.id.padEnd(24)} locked ${lockedSha}  remote ${remoteSha}  ${state}`);
+      }
+      return 0;
+    }
+    if (sub === 'sync') {
+      const target = positionals[2];
+      const list = target
+        ? sources.filter((s) => s.id === target)
+        : sources.filter((s) => s.enabled);
+      if (target && !list.length) throw new Error(`source not found: ${target}`);
+      let failed = 0;
+      for (const s of list) {
+        try {
+          const r = await syncSource(s, { force: values.force });
+          console.log(`  ${s.id} ${r.reused ? 'cached' : 'synced'} ${r.sha.slice(0, 10)} -> ${r.dir}`);
+        } catch (err) {
+          failed += 1;
+          console.error(`  ${s.id} failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      return failed ? 1 : 0;
+    }
+    throw new Error(`unknown sources subcommand: ${sub}`);
   }
 
   if (cmd === 'kit') {
