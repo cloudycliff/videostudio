@@ -206,8 +206,24 @@ preview: preview/frame-01.png
 ### 3.5 风格的候选与选择
 
 - v1 首批 **2 套**：`tech-editorial-dark`（暗色科技编辑）与 `warm-paper-desk`（暖色纸面讲解）。一亮一暗，用来验证 kit 契约与切换，而不是追求数量。
-- 选择在 `plan` 阶段完成，输出**一个** kit，返回理由与备选。确定性打分（genres / aspect / audioMode / language 命中）出 Top 3，LLM 在 Top 3 内二选其一，不允许凭空选池外风格。
+- 选择在 `plan` 阶段完成，输出**一个** kit 与理由：显式指定优先；`--style auto` 时按 `kit.yaml` 的 `keywords`、画幅、语言、音频模式确定性打分取 Top 1（实现见 `src/kit/select.ts`）。
 - 多风格对比（原 Bake-off）降级为可选命令 `video explore <slug> --kits a,b,c`：每套各出 1 帧拼图，供人调试用，**不进入默认流水线**。
+
+### 3.7 风格库路线图（Curated Seed Pack）
+
+| # | 风格 ID | 视觉气质 | 覆盖题材 | 渲染底座 | 状态 |
+|---|---|---|---|---|---|
+| 1 | `tech-editorial-dark` | 深色科技编辑、网格与代码感 | 科技 / AI / 机制拆解 | hyperframes | ✅ 已完成 0.1.0 |
+| 2 | `warm-paper-desk` | 暖色纸面、衬线标题、便签卡片 | 教程 / 方法论 / 知识讲解 | hyperframes | ✅ 已完成 0.1.0 |
+| 3 | `blackgold-glow` | 近黑 + 暖金、粒子与电影字幕 | 商业 / 博弈 / 观点 | hyperframes | ⏳ 待做 |
+| 4 | `lamplight-history` | 暖夜灯火、卷轴与历史推演 | 历史 / 人文 / 制度 | hyperframes | ⏳ 待做 |
+| 5 | `lineart-whiteboard` | 手绘线稿、轻松高节奏 | 泛科普 / 历史速览 | hyperframes | ⏳ 下一套（优先） |
+| 6 | `anatomy-isometric` | 等距剖面、零件爆炸图 | 机械 / 硬件原理 | hyperframes（anatomy） | ⏳ 待做 |
+| 7 | `inkworks-blueprint-3d` | 3D 工程制图线稿 | 3D 机械 / 精密装置 | inkworks | ⏸ 已降级（旁路引擎） |
+| 8 | `papermorph-story` | 纸偶剧场 / 公版图纪录 | 绘本 / 课程 / 竖屏 | papermorph | ⏸ 已降级（旁路引擎） |
+
+新增一套 kit 的成本主要在设计与组件，不在框架：复制一个基础 kit，改 `tokens.json`、组件 CSS 与 `STYLE.md`，在 `kit.yaml` 填 `keywords` 后即可被 `--style auto` 自动纳入。纯换色需求用 `video distill` 即可。
+
 
 ### 3.6 风格沉淀（`video distill`，M3）
 
