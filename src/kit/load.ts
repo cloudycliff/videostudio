@@ -14,6 +14,7 @@ export interface KitMeta {
   aspectRatios: string[];
   audioModes: string[];
   languages: string[];
+  keywords?: string[];
   bestFor?: string;
   avoidFor?: string;
   fonts?: string[];

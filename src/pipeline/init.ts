@@ -32,8 +32,12 @@ export async function initProject(opts: InitOptions): Promise<string> {
 
   const aspectRatio = opts.aspectRatio ?? '16:9';
   const [width, height] = DIMS[aspectRatio] ?? DIMS['16:9'];
-  const kitId = opts.styleHint ?? 'tech-editorial-dark';
-  const kit = await loadKit(kitId);
+  const kitId = opts.styleHint ?? 'auto';
+  let kitVersion = '0';
+  if (kitId !== 'auto') {
+    const kit = await loadKit(kitId);
+    kitVersion = kit.meta.version;
+  }
   const language = opts.language ?? 'zh';
   const durationS = opts.durationS ?? 45;
 
@@ -45,7 +49,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
     targetDurationS: durationS,
     aspectRatio,
     language,
-    kit: { id: kit.meta.id, version: kit.meta.version },
+    kit: { id: kitId, version: kitVersion },
     fps: 30,
     width,
     height,

@@ -7,6 +7,7 @@ genres: [tech, ai, science, explainer]
 aspectRatios: [16:9]
 audioModes: [voiceover, music_only_beat_locked]
 languages: [zh]
+keywords: [科技, AI, 人工智能, 原理, 机制, 模型, 算法, 架构, 数据, 计算机, 物理, 化学, 生物, Transformer, 注意力]
 bestFor: 科技/AI 科普、概念解释、架构与机制拆解
 avoidFor: 儿童绘本、暖色生活叙事
 fonts: [Microsoft YaHei, Cascadia Mono]

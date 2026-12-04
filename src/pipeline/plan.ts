@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs';
 import { z } from 'zod';
 import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
-import { loadKit, loadComponentAssets, type ComponentAssets } from '../kit/load.js';
+import { loadKit, loadComponentAssets, type ComponentAssets, type LoadedKit } from '../kit/load.js';
+import { listKits, pickKit } from '../kit/select.js';
 import { loadLlmConfig } from '../llm/config.js';
 import type { LlmConfig } from '../llm/config.js';
 import { LlmClient } from '../llm/client.js';
@@ -335,7 +336,22 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   if (!cfg) throw new Error('LLM 未配置：检查 config/llm.yaml');
 
   const brief = await readText(path.join(pdir, 'brief.md'));
-  const kit = await loadKit(project.kit.id);
+  let kit: LoadedKit;
+  let kitReason = '显式指定';
+  if (!project.kit?.id || project.kit.id === 'auto') {
+    const pick = pickKit(await listKits(), {
+      topic: project.topic ?? '',
+      brief,
+      aspectRatio: project.aspectRatio,
+      language: project.language,
+      voiceover: project.audio.voiceover,
+    });
+    kit = pick.kit;
+    kitReason = `自动选型：${pick.reasons.join('；') || '默认'}`;
+    project.kit = { id: kit.meta.id, version: kit.meta.version };
+  } else {
+    kit = await loadKit(project.kit.id);
+  }
   const assets = await loadComponentAssets(kit);
   const style = await readText(path.join(kit.dir, 'STYLE.md'));
   const client = new LlmClient(cfg);
@@ -424,7 +440,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   const cards: string[] = [
     `# 计划卡 · ${plan.title}`,
     '',
-    `- kit：\`${project.kit.id}@${project.kit.version}\``,
+    `- kit：\`${project.kit.id}@${project.kit.version}\`（${kitReason}）`,
     `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s）`,
     `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
     `- 合规：${report.verdict}（${report.findings.length} 条）`,
