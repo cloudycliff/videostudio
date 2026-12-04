@@ -14,6 +14,22 @@ rules:
     severity: block
     terms: ["治愈", "包治", "药到病除", "替代就医", "疗效"]
     note: 医疗功效断言
+  - id: MED-DRUG
+    severity: block
+    terms: ["处方药", "疗程"]
+    note: 药品与疗程相关表述，发布需资质
+  - id: FIN-GUARANTEE
+    severity: block
+    terms: ["保本", "保收益", "稳赚", "无风险", "零风险", "年化收益", "保证收益"]
+    note: 金融产品承诺收益或保本，属违规宣传
+  - id: EDU-GUARANTEE
+    severity: block
+    terms: ["包过", "保过", "保录", "包就业", "百分百通过"]
+    note: 教育培训结果承诺
+  - id: AD-SUPERLATIVE
+    severity: warn
+    terms: ["首个", "首家", "独家", "领先", "销量第一", "驰名商标"]
+    note: 广告法限制的排他性/权威性表述
   - id: DRAIN-TRAFFIC
     severity: warn
     terms: ["加微信", "私信", "扫码", "领取资料", "加V", "VX"]

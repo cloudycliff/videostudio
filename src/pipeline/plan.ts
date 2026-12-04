@@ -424,7 +424,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   }
 
   const findings = report.findings
-    .map((f) => `- [${f.severity}] ${f.ruleId} · ${f.source}:${f.ref} — ${f.excerpt}`)
+    .map((f) => `- [${f.severity}] ${f.ruleId}（${f.term}） · ${f.source}:${f.ref} — ${f.excerpt}`)
     .join('\n');
 
   const totalIn = usage.reduce((s, e) => s + e.input, 0);

@@ -9,6 +9,7 @@ import { planProject } from './pipeline/plan.js';
 import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
 import { runCheck } from './pipeline/qa.js';
+import { loadRules, scanText, verdictOf } from './compliance/scan.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
 import { LlmClient } from './llm/client.js';
@@ -34,6 +35,7 @@ const USAGE = `
                 [--quality draft|looks|delivery]
   status <slug>             查看项目状态与产物
   qa <slug>                 对已生成的 composition 跑 lint/runtime/layout/contrast 检查
+  compliance <text>         用当前规则包扫描一段文案，输出告警与结论
 
   M0 只有这一条主链路：projects/<slug>/{project.json,script.json,storyboard.json} → deliverables/video.mp4
 `;
@@ -177,6 +179,20 @@ async function main(): Promise<number> {
     }
     console.log('');
     return report.ok ? 0 : 5;
+  }
+
+  if (cmd === 'compliance') {
+    const text = positionals.slice(1).join(' ').trim();
+    if (!text) throw new Error('usage: video compliance <text>');
+    const { rules, ruleset } = await loadRules();
+    const findings = scanText(text, 'script', 'input', rules);
+    const verdict = verdictOf(findings);
+    console.log(`  ruleset ${ruleset} · verdict ${verdict}`);
+    for (const f of findings) {
+      console.log(`  [${f.severity}] ${f.ruleId}（${f.term}）: ${f.excerpt}`);
+    }
+    if (!findings.length) console.log('  no findings');
+    return verdict === 'block' ? 4 : 0;
   }
 
   if (cmd === 'kit') {

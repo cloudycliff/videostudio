@@ -75,7 +75,7 @@ export function scanText(
   return findings;
 }
 
-function verdictOf(findings: Finding[]): ComplianceReport['verdict'] {
+export function verdictOf(findings: Finding[]): ComplianceReport['verdict'] {
   if (findings.some((f) => f.severity === 'block')) return 'block';
   if (findings.some((f) => f.severity === 'warn')) return 'warn';
   return 'pass';
