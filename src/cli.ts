@@ -32,7 +32,7 @@ const USAGE = `
   llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
   llm billing               查看中转账户额度与近 30 天用量
   cost <slug>               汇总该项目的 LLM 调用次数、token 与费用
-  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id] [--bgm file]
+  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id] [--bgm file] [--platform douyin|xiaohongshu|bilibili]
   plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
   run <slug>                从批准状态跑到成片（无人值守）[--no-visual]
@@ -43,7 +43,7 @@ const USAGE = `
   status <slug>             查看项目状态与产物
   qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
   explore <slug> [--kits a,b,c]  同一场景多 kit 定妆对比板（boards/explore.*）
-  compliance <text>         用当前规则包扫描一段文案，输出告警与结论
+  compliance <text> [--platform p]  用规则包扫描文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
                              [--base tech-editorial-dark] [--name "..."] [--force]
   sources list              查看远程风格源与已锁定的 commit
@@ -71,6 +71,7 @@ async function main(): Promise<number> {
       name: { type: 'string' },
       bgm: { type: 'string' },
       kits: { type: 'string' },
+      platform: { type: 'string' },
       'no-visual': { type: 'boolean', default: false },
       visual: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -137,6 +138,7 @@ async function main(): Promise<number> {
       styleHint: values.style,
       language: values.language,
       bgmFile: values.bgm,
+      platform: values.platform,
       force: values.force,
     });
     console.log(`[init] ${dir}`);
@@ -238,7 +240,7 @@ async function main(): Promise<number> {
   if (cmd === 'compliance') {
     const text = positionals.slice(1).join(' ').trim();
     if (!text) throw new Error('usage: video compliance <text>');
-    const { rules, ruleset } = await loadRules();
+    const { rules, ruleset } = await loadRules(values.platform ?? 'generic');
     const findings = scanText(text, 'script', 'input', rules);
     const verdict = verdictOf(findings);
     console.log(`  ruleset ${ruleset} · verdict ${verdict}`);

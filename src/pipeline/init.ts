@@ -11,6 +11,7 @@ export interface InitOptions {
   styleHint?: string;
   language?: string;
   bgmFile?: string;
+  platform?: string;
   force?: boolean;
 }
 
@@ -50,6 +51,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
     targetDurationS: durationS,
     aspectRatio,
     language,
+    targetPlatform: opts.platform ?? 'generic',
     kit: { id: kitId, version: kitVersion },
     fps: 30,
     width,
@@ -79,6 +81,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
       `- target_duration_s: ${durationS}`,
       '- fps: 30',
       `- language: ${language}`,
+      `- target_platform: ${opts.platform ?? 'generic'}`,
       '- voiceover: true',
       '- bgm: true',
       '- subtitles: true',

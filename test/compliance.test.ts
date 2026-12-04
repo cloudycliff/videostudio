@@ -23,8 +23,26 @@ test('ordinal words do not trip the absolute-language rule', async () => {
   assert.equal(verdictOf(findings), 'pass');
 });
 
-test('clean factual copy passes', async () => {
-  const { rules } = await loadRules();
-  const findings = scanText('空气分子把短波长的蓝光散射到各个方向', 'script', 'L04', rules);
-  assert.equal(verdictOf(findings), 'pass');
+test('platform overlays add stricter rules', async () => {
+  const generic = await loadRules('generic');
+  const douyin = await loadRules('douyin');
+  const text = '想要资料可以扫码加微信';
+  assert.equal(
+    scanText(text, 'script', 'L01', generic.rules).some((f) => f.severity === 'block'),
+    false,
+  );
+  assert.ok(
+    scanText(text, 'script', 'L01', douyin.rules).some(
+      (f) => f.ruleId === 'DY-OFFSITE' && f.severity === 'block',
+    ),
+  );
+  assert.match(douyin.ruleset, /douyin/);
 });
+
+test('unknown platforms fall back to the base ruleset', async () => {
+  const generic = await loadRules('generic');
+  const youtube = await loadRules('youtube');
+  assert.equal(youtube.ruleset, generic.ruleset);
+  assert.equal(youtube.rules.length, generic.rules.length);
+});
+

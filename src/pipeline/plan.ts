@@ -20,6 +20,7 @@ interface PlanProject extends Project {
   topic?: string;
   aspectRatio?: string;
   language?: string;
+  targetPlatform?: string;
 }
 
 const PlanSchema = z.object({
@@ -381,7 +382,12 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     recordUsage,
   );
 
-  let report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
+  let report = await scanPlan(
+    pdir,
+    { lines: plan.lines },
+    { scenes: plan.scenes },
+    project.targetPlatform ?? 'generic',
+  );
   let rewritten = 0;
   for (let round = 0; round < 2 && report.verdict === 'block'; round++) {
     const hasScriptBlock = report.findings.some(
@@ -397,7 +403,12 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
       console.warn(`[plan] 自动改写失败：${err instanceof Error ? err.message : String(err)}`);
       break;
     }
-    report = await scanPlan(pdir, { lines: plan.lines }, { scenes: plan.scenes });
+    report = await scanPlan(
+      pdir,
+      { lines: plan.lines },
+      { scenes: plan.scenes },
+      project.targetPlatform ?? 'generic',
+    );
   }
 
   const { audio, timings } = estimate(project, plan);

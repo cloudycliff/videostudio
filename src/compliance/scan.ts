@@ -1,7 +1,7 @@
 import path from 'node:path';
 import YAML from 'yaml';
 import { ROOT } from '../lib/paths.js';
-import { readText, writeJson } from '../lib/fsx.js';
+import { readText, writeJson, exists } from '../lib/fsx.js';
 
 export type Severity = 'block' | 'warn' | 'info';
 
@@ -31,13 +31,32 @@ export interface ComplianceReport {
 }
 
 const RULES_PATH = path.join(ROOT, 'compliance', 'rules', 'cn-generic.yaml');
+const PLATFORM_RE = /^[a-z0-9-]+$/;
 
-export async function loadRules(): Promise<{ ruleset: string; rules: ComplianceRule[] }> {
+export async function loadRules(
+  platform = 'generic',
+): Promise<{ ruleset: string; rules: ComplianceRule[] }> {
   const doc = YAML.parse(await readText(RULES_PATH)) as {
     ruleset: string;
     rules: ComplianceRule[];
   };
-  return { ruleset: doc.ruleset, rules: doc.rules ?? [] };
+  let ruleset = doc.ruleset;
+  const rules = [...(doc.rules ?? [])];
+
+  if (platform && platform !== 'generic') {
+    if (!PLATFORM_RE.test(platform)) throw new Error(`invalid platform: ${platform}`);
+    const overlayPath = path.join(ROOT, 'compliance', 'rules', 'platforms', `${platform}.yaml`);
+    if (await exists(overlayPath)) {
+      const overlay = YAML.parse(await readText(overlayPath)) as {
+        ruleset?: string;
+        rules?: ComplianceRule[];
+      };
+      rules.push(...(overlay.rules ?? []));
+      ruleset = `${ruleset}+${overlay.ruleset ?? platform}`;
+    }
+  }
+
+  return { ruleset, rules };
 }
 
 function excluded(rule: ComplianceRule, text: string, idx: number, len: number): boolean {
@@ -85,8 +104,9 @@ export async function scanPlan(
   projectDir: string,
   script: { lines: { id: string; text: string }[] },
   storyboard: { scenes: { id: string; props: unknown }[] },
+  platform = 'generic',
 ): Promise<ComplianceReport> {
-  const { ruleset, rules } = await loadRules();
+  const { ruleset, rules } = await loadRules(platform);
   const findings: Finding[] = [];
   for (const line of script.lines) {
     findings.push(...scanText(line.text, 'script', line.id, rules));

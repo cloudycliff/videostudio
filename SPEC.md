@@ -379,7 +379,7 @@ rules:
     match: { type: lexicon, terms: ["加微信", "私信", "扫码", "领取资料", "VX"] }
 ```
 
-平台叠加：`BRIEF.target_platform`（`generic|douyin|xiaohongshu|bilibili|youtube`），v1 只有 `generic`，字段与加载逻辑预留。
+平台叠加：`project.targetPlatform`（`generic|douyin|xiaohongshu|bilibili|youtube`）在基础规则上叠加 `compliance/rules/platforms/<id>.yaml`；`init --platform` 写入，`plan` 自动读取，`video compliance --platform` 可单独试扫。
 
 ### 6.3 判定与修复
 
@@ -559,7 +559,7 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 | `video status <slug>` | 状态、产物哈希、下一步 | |
 | `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast；`--visual` 加跑 L2 |
 | `video explore <slug> [--kits a,b,c]` | 同一场景多 kit 对比板 | 本地渲染，不调 LLM |
-| `video compliance <text>` | 文案合规扫描 | block 时退出码 4 |
+| `video compliance <text>` | 文案合规扫描 | `--platform` 叠加平台规则；block 时退出码 4 |
 | `video kit lint <id>` / `video kit show <id>` | 风格资产校验与元数据 | |
 | `video distill <image> --id <id>` | 参考图 → kit | 可选 `--base`、`--name`、`--force` |
 | `video sources list/status/sync` | 远程源 pin 同步 | 按 commit SHA 缓存 |

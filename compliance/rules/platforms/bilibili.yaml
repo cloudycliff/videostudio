@@ -1,0 +1,11 @@
+schemaVersion: 1
+ruleset: bilibili
+rules:
+  - id: BILI-OFFSITE
+    severity: warn
+    terms: ["加微信", "二维码", "扫码", "私信"]
+    note: 站外导流提示
+  - id: BILI-MEDICAL
+    severity: block
+    terms: ["处方药", "疗程", "治愈"]
+    note: 医疗类内容需资质

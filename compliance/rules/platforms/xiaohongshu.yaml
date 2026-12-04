@@ -1,0 +1,11 @@
+schemaVersion: 1
+ruleset: xiaohongshu
+rules:
+  - id: XHS-OFFSITE
+    severity: block
+    terms: ["加微信", "微信联系", "二维码", "扫码", "VX", "加V"]
+    note: 小红书禁止站外导流
+  - id: XHS-ABSOLUTE
+    severity: block
+    terms: ["国家级", "100%", "根治", "永久", "保本", "稳赚"]
+    note: 绝对化与承诺性表述
