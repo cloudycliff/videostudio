@@ -18,7 +18,11 @@ import { LlmClient } from './llm/client.js';
 import { fetchBilling } from './llm/billing.js';
 import { readUsage, summarize } from './llm/usage.js';
 import { formatUsd } from './llm/pricing.js';
+import { readJson } from './lib/fsx.js';
 import { projectDir } from './lib/paths.js';
+import { computeTimings } from './pipeline/timings.js';
+import { runVisualQa } from './pipeline/visualQa.js';
+import type { AudioMeta, StoryboardScene } from './pipeline/build.js';
 
 const USAGE = `
   video <command> [options]
@@ -36,7 +40,7 @@ const USAGE = `
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
                 [--quality draft|looks|delivery] [--no-visual]
   status <slug>             查看项目状态与产物
-  qa <slug>                 对已生成的 composition 跑 lint/runtime/layout/contrast 检查
+  qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
   compliance <text>         用当前规则包扫描一段文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
                              [--base tech-editorial-dark] [--name "..."] [--force]
@@ -65,6 +69,7 @@ async function main(): Promise<number> {
       name: { type: 'string' },
       bgm: { type: 'string' },
       'no-visual': { type: 'boolean', default: false },
+      visual: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -154,7 +159,10 @@ async function main(): Promise<number> {
 
   if (cmd === 'run') {
     if (!sub) throw new Error('usage: video run <slug>');
-    return await runProject(sub, { visual: !values['no-visual'] });
+    return await runProject(sub, {
+      visual: !values['no-visual'],
+      quality: values.quality,
+    });
   }
 
   if (cmd === 'cost') {
@@ -189,6 +197,36 @@ async function main(): Promise<number> {
     }
     for (const f of report.findings.slice(0, 20)) {
       console.log(`    [${f.severity}] ${f.section}/${f.code}: ${f.message.slice(0, 120)}`);
+    }
+    if (values.visual) {
+      const cfg = await loadLlmConfig();
+      if (!cfg) throw new Error('LLM 未配置：config/llm.yaml');
+      const storyboard = await readJson<{ scenes: StoryboardScene[] }>(
+        path.join(pdir, 'storyboard.json'),
+      );
+      const audio = await readJson<AudioMeta>(path.join(pdir, 'audio', 'audio_meta.json'));
+      const timings = computeTimings(storyboard.scenes, audio);
+      const times = timings.map((t) => t.start + t.duration / 2);
+      const labels = timings.map((t, i) => `${t.scene.id} @ ${times[i].toFixed(1)}s`);
+      const visual = await runVisualQa({
+        compDir: path.join(pdir, 'compositions'),
+        projectDir: pdir,
+        cfg,
+        times,
+        labels,
+      });
+      if (visual?.error) console.log(`  visual error: ${visual.error}`);
+      if (visual) {
+        const cost = visual.costUsd === null ? 'n/a' : `$${visual.costUsd.toFixed(4)}`;
+        console.log(
+          `  visual    ${visual.issues.length} issues · ${visual.usage.input} in / ${visual.usage.output} out · ${cost}`,
+        );
+        for (const i of visual.issues.slice(0, 10)) {
+          console.log(`    [${i.severity}] #${i.frame} ${i.category}: ${i.message}`);
+        }
+        console.log('');
+        return report.ok && visual.ok ? 0 : 5;
+      }
     }
     console.log('');
     return report.ok ? 0 : 5;

@@ -8,6 +8,7 @@ import { ensureAudio } from './audio.js';
 import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
+import { computeTimings } from './timings.js';
 import { loadLlmConfig } from '../llm/config.js';
 
 export interface Project {
@@ -433,20 +434,7 @@ export async function build(
   const audioRaw = await readText(metaPath);
   const audio = JSON.parse(audioRaw) as AudioMeta;
 
-  const lineMap = new Map(audio.lines.map((l) => [l.id, l]));
-  const timings = storyboard.scenes.map((scene) => {
-    const lines = scene.lineIds.map((id) => lineMap.get(id)).filter(Boolean) as AudioLine[];
-    if (!lines.length) throw new Error(`scene ${scene.id} has no matching audio lines`);
-    const start = Math.min(...lines.map((l) => l.startS));
-    const end = Math.max(...lines.map((l) => l.endS));
-    return { scene, start, duration: Math.max(0.8, end - start) };
-  });
-  // Each scene owns the gap until the next scene starts; otherwise per-scene
-  // clips drop the pauses and the concatenated video drifts out of sync.
-  for (let i = 0; i < timings.length; i++) {
-    const nextStart = i + 1 < timings.length ? timings[i + 1].start : audio.durationS;
-    timings[i].duration = Math.max(0.8, nextStart - timings[i].start);
-  }
+  const timings = computeTimings(storyboard.scenes, audio);
 
   const compSrcDir = path.join(kit.dir, 'components');
   const cssRaw = await readText(path.join(compSrcDir, 'components.css'));

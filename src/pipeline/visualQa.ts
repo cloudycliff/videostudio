@@ -75,6 +75,7 @@ function promptFor(labels: string[], sheets: number): string {
     '不要检查文字溢出或错行（DOM 检查已覆盖），不要读字幕内容。',
     '只输出 JSON：{"issues":[{"frame":1,"severity":"block|warn","category":"layout|semantic|style|readability","message":"..."}]}',
     '没有发现问题就输出 {"issues":[]}。',
+    '输出要求：issues 最多 5 条；每条 message 不超过 60 个汉字，只给结论，不解释推理过程。',
   ].join('\n');
 }
 
@@ -160,11 +161,7 @@ export async function runVisualQa(opts: {
       [{ role: 'user', content: [...images, { type: 'text', text: promptFor(labels, sheets.length) }] }],
       { model: cfg.models.vision, maxTokens: 8192, temperature: 0 },
     );
-    const parsed = IssuesSchema.parse(extractJson(res.text));
-    base.issues = parsed.issues;
-    base.ok = !parsed.issues.some((i) => i.severity === 'block');
     base.usage = { input: res.usage.input, output: res.usage.output };
-
     const pricing = await loadPricing(cfg);
     base.costUsd = costFor(pricing, cfg, cfg.models.vision, res.usage.input, res.usage.output);
     await appendUsage(opts.projectDir, {
@@ -177,6 +174,10 @@ export async function runVisualQa(opts: {
       costUsd: base.costUsd,
       latencyMs: res.latencyMs,
     });
+
+    const parsed = IssuesSchema.parse(extractJson(res.text));
+    base.issues = parsed.issues;
+    base.ok = !parsed.issues.some((i) => i.severity === 'block');
   } catch (err) {
     base.error = err instanceof Error ? err.message.slice(0, 400) : String(err);
     const rawDir = path.join(opts.projectDir, 'reports', 'llm-raw');
