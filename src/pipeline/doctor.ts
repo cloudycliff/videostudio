@@ -17,6 +17,37 @@ async function firstLine(cmd: string, args: string[]): Promise<string> {
   return (res.stdout || res.stderr).split(/\r?\n/)[0]?.trim() ?? '';
 }
 
+export function installHint(name: string, platform: NodeJS.Platform = process.platform): string | null {
+  const win = platform === 'win32';
+  const mac = platform === 'darwin';
+  switch (name) {
+    case 'node':
+      return win ? 'winget install OpenJS.NodeJS.LTS' : 'https://nodejs.org/en/download';
+    case 'ffmpeg':
+    case 'ffprobe':
+      return win ? 'winget install Gyan.FFmpeg' : mac ? 'brew install ffmpeg' : 'sudo apt install ffmpeg';
+    case 'python+edge-tts':
+      return win
+        ? 'winget install Python.Python.3.12 && python -m pip install edge-tts'
+        : 'python3 -m pip install edge-tts';
+    case 'hyperframes':
+    case 'gsap':
+      return 'pnpm install';
+    case 'chrome':
+      return win
+        ? 'winget install Google.Chrome'
+        : mac
+          ? 'brew install --cask google-chrome'
+          : 'sudo apt install chromium';
+    case 'llm config':
+      return win
+        ? 'copy config\\llm.example.yaml config\\llm.yaml  # 然后填入 apiKey'
+        : 'cp config/llm.example.yaml config/llm.yaml  # 然后填入 apiKey';
+    default:
+      return null;
+  }
+}
+
 export async function doctor(): Promise<boolean> {
   const checks: Check[] = [];
   const nodeMajor = Number(process.versions.node.split('.')[0]);
@@ -93,8 +124,16 @@ export async function doctor(): Promise<boolean> {
     const mark = c.ok ? '✓' : c.required ? '✗' : '○';
     console.log(`  ${mark} ${c.name.padEnd(16)} ${c.detail}`);
   }
+  const missing = checks.filter((c) => !c.ok);
   const failed = checks.filter((c) => c.required && !c.ok);
-  console.log('');
+  if (missing.length) {
+    console.log('  修复命令：');
+    for (const c of missing) {
+      const hint = installHint(c.name);
+      if (hint) console.log(`   ${c.name.padEnd(16)} ${hint}`);
+    }
+    console.log('');
+  }
   console.log(failed.length ? `  ${failed.length} 项必需依赖缺失` : '  全部必需依赖就绪');
   console.log('');
   return failed.length === 0;
