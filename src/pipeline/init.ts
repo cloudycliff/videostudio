@@ -10,6 +10,7 @@ export interface InitOptions {
   aspectRatio?: string;
   styleHint?: string;
   language?: string;
+  bgmFile?: string;
   force?: boolean;
 }
 
@@ -61,6 +62,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
       bgmMood: 'tech',
       bgmVolume: 0.32,
       bpm: 90,
+      bgmFile: opts.bgmFile ? path.resolve(opts.bgmFile) : undefined,
     },
     approval: null,
   };

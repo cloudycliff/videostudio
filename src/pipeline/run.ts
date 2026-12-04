@@ -10,7 +10,7 @@ interface RunProject {
   approval: { hashes: { brief: string; script: string; kit: string } } | null;
 }
 
-export async function runProject(slug: string): Promise<number> {
+export async function runProject(slug: string, opts: { visual?: boolean } = {}): Promise<number> {
   const pdir = projectDir(slug);
   const file = path.join(pdir, 'project.json');
   const project = await readJson<RunProject>(file);
@@ -37,7 +37,7 @@ export async function runProject(slug: string): Promise<number> {
     return 6;
   }
 
-  await build(slug);
+  await build(slug, { visual: opts.visual });
   project.state = 'DELIVERED';
   await writeJson(file, project);
   return 0;

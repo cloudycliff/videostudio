@@ -123,6 +123,24 @@ export async function buildBgm(durationS: number, outFile: string): Promise<void
   );
 }
 
+export async function buildBgmFromFile(
+  input: string,
+  durationS: number,
+  outFile: string,
+): Promise<void> {
+  await ensureDir(path.dirname(outFile));
+  const fadeOut = Math.max(0, durationS - 3).toFixed(3);
+  await runOrThrow('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-stream_loop', '-1', '-i', input,
+    '-t', durationS.toFixed(3),
+    '-vn',
+    '-af', `afade=t=in:st=0:d=2.5,afade=t=out:st=${fadeOut}:d=3`,
+    '-ar', '48000', '-ac', '2',
+    outFile,
+  ]);
+}
+
 export async function mixAudio(
   voiceFile: string | null,
   bgmFile: string,

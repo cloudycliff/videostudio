@@ -27,14 +27,14 @@ const USAGE = `
   llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
   llm billing               查看中转账户额度与近 30 天用量
   cost <slug>               汇总该项目的 LLM 调用次数、token 与费用
-  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id]
+  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id] [--bgm file]
   plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
-  run <slug>                从批准状态跑到成片（无人值守）
+  run <slug>                从批准状态跑到成片（无人值守）[--no-visual]
   kit lint <kit-id>         校验一套风格 kit（裸色值、字号字面量、非确定性调用）
   kit show <kit-id>         打印 kit 元数据
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
-                [--quality draft|looks|delivery]
+                [--quality draft|looks|delivery] [--no-visual]
   status <slug>             查看项目状态与产物
   qa <slug>                 对已生成的 composition 跑 lint/runtime/layout/contrast 检查
   compliance <text>         用当前规则包扫描一段文案，输出告警与结论
@@ -63,6 +63,8 @@ async function main(): Promise<number> {
       id: { type: 'string' },
       base: { type: 'string' },
       name: { type: 'string' },
+      bgm: { type: 'string' },
+      'no-visual': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -126,6 +128,7 @@ async function main(): Promise<number> {
       aspectRatio: values.aspect,
       styleHint: values.style,
       language: values.language,
+      bgmFile: values.bgm,
       force: values.force,
     });
     console.log(`[init] ${dir}`);
@@ -151,7 +154,7 @@ async function main(): Promise<number> {
 
   if (cmd === 'run') {
     if (!sub) throw new Error('usage: video run <slug>');
-    return await runProject(sub);
+    return await runProject(sub, { visual: !values['no-visual'] });
   }
 
   if (cmd === 'cost') {
@@ -288,7 +291,11 @@ async function main(): Promise<number> {
 
   if (cmd === 'build') {
     if (!sub) throw new Error('usage: video build <slug>');
-    const res = await build(sub, { force: values.force, quality: values.quality });
+    const res = await build(sub, {
+      force: values.force,
+      quality: values.quality,
+      visual: !values['no-visual'],
+    });
     console.log(
       res.cacheHit
         ? `[build] cached · ${res.durationS.toFixed(2)}s · ${res.output}`

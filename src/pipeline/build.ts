@@ -5,7 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
-import { renderComposition, buildBgm, mixAudio, muxVideo, probeDuration, concatClips } from './render.js';
+import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
 import { loadLlmConfig } from '../llm/config.js';
@@ -27,6 +27,7 @@ export interface Project {
     bgmMood: string;
     bgmVolume: number;
     bpm: number;
+    bgmFile?: string;
   };
   approval: unknown;
 }
@@ -413,7 +414,7 @@ async function renderSceneClips(
 }
 export async function build(
   slug: string,
-  opts: { force?: boolean; quality?: string } = {},
+  opts: { force?: boolean; quality?: string; visual?: boolean } = {},
 ): Promise<BuildResult> {
   const pdir = projectDir(slug);
   const projectPath = path.join(pdir, 'project.json');
@@ -504,7 +505,7 @@ export async function build(
   }
 
   const llmCfg = await loadLlmConfig();
-  if (llmCfg?.qa.visual) {
+  if (llmCfg?.qa.visual && opts.visual !== false) {
     const midpoints = timings.map((t) => t.start + t.duration / 2);
     const labels = timings.map(
       (t, i) => `${t.scene.id} @ ${midpoints[i].toFixed(1)}s`,
@@ -546,7 +547,15 @@ export async function build(
   const mixPath = path.join(pdir, 'audio', 'mix.wav');
   const voicePath = project.audio.voiceover ? path.join(pdir, 'audio', 'voice_full.wav') : null;
   if (!project.audio.bgm) throw new Error('M0 requires bgm=true');
-  await buildBgm(audio.durationS + 0.5, bgmPath);
+  const bgmSource = project.audio.bgmFile ? 'file' : 'procedural';
+  if (project.audio.bgmFile) {
+    if (!(await exists(project.audio.bgmFile))) {
+      throw new Error(`BGM 文件不存在：${project.audio.bgmFile}`);
+    }
+    await buildBgmFromFile(project.audio.bgmFile, audio.durationS + 0.5, bgmPath);
+  } else {
+    await buildBgm(audio.durationS + 0.5, bgmPath);
+  }
   await mixAudio(voicePath, bgmPath, mixPath, project.audio.bgmVolume ?? 0.32);
   await muxVideo(rawVideo, mixPath, outFile);
 
@@ -561,6 +570,7 @@ export async function build(
     quality: opts.quality ?? 'looks',
     cacheHit: false,
     llmCalls: 0,
+    bgm: bgmSource,
     scenes: { rendered: scenes.rendered, reused: scenes.reused },
   });
 

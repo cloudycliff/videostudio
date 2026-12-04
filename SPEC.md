@@ -328,7 +328,7 @@ projects/<slug>/audio/
 - **节拍**：BPM 是曲目元数据（常量），`beats.json` 由 BPM 直接派生并量化到帧，不做音乐分析。
 - **混音**：FFmpeg `sidechaincompress`（threshold 0.05 / ratio 8 / attack 20ms / release 300ms）+ 淡入淡出；总输出 **-16 LUFS ±1**、true peak ≤ -1.5 dBTP。
 - 无口播时 BGM 音量 +4 dB，镜头切点吸附到 `downbeats`（最近帧）。
-- 用户自备音乐：走同一契约，但需节拍分析（M3 可选）。
+- 用户自备音乐：`project.json` 的 `audio.bgmFile` 指向本地文件；构建时 `-stream_loop -1` 循环并裁剪到成片时长，淡入淡出后走同一套 ducking 与 -16 LUFS，原文件不修改。
 
 ### 5.5 TTS Provider
 
@@ -551,15 +551,18 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 
 | 命令 | 作用 | 备注 |
 |---|---|---|
-| `video brief <file> --slug <slug>` | 创建项目、写 `BRIEF.md` | 解析 md frontmatter 或问答 |
+| `video init <slug> --topic "..."` | 创建项目、写 `project.json` / `brief.md` | `--style auto\|<kit-id>`、`--bgm <file>` |
 | `video plan <slug>` | 提纲 + 台词 + 选 kit + 定妆帧 + 合规自检 | 输出审批卡 `reports/plan-card.md` |
-| `video approve <slug>` | 批准并绑定哈希 | 可选 `--note` |
-| `video run <slug>` | 从当前状态跑到交付 | 停于闸门或 BLOCKED |
+| `video approve <slug>` | 批准并绑定哈希 | brief / script / kit |
+| `video run <slug>` | 从当前状态跑到交付 | 停于闸门或 BLOCKED；`--no-visual` 跳过 L2 |
+| `video build <slug>` | 低层构建：TTS → 场景渲染 → 拼接 → 混音 | `--force`、`--quality`、`--no-visual` |
 | `video status <slug>` | 状态、产物哈希、下一步 | |
-| `video resume <slug>` | 从中断处继续 | |
-| `video kit list` / `video kit lint <id>` | 风格资产 | |
-| `video explore <slug> --kits a,b,c` | 可选多 kit 对比板 | 非默认路径 |
-| `video distill <ref>` | 参考 → kit | M3 |
+| `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast |
+| `video compliance <text>` | 文案合规扫描 | block 时退出码 4 |
+| `video kit lint <id>` / `video kit show <id>` | 风格资产校验与元数据 | |
+| `video distill <image> --id <id>` | 参考图 → kit | 可选 `--base`、`--name`、`--force` |
+| `video sources list/status/sync` | 远程源 pin 同步 | 按 commit SHA 缓存 |
+| `video cost <slug>` / `video llm billing` | 项目费用 / 账户用量 | |
 | `video doctor` | 环境检测并**打印**安装命令 | 不自动执行 |
 
 ### 9.2 退出码
@@ -733,7 +736,7 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 **内容**：`video distill`、远程源 pin 同步、`video doctor`、用户自备音乐。
 
-**状态**：`video distill` 与远程源 pin 同步已实现（`sources list/status/sync`，按 SHA 下载并缓存）；doctor 安装命令、自备音乐未做。
+**状态**：`video distill`、远程源 pin 同步、doctor 安装命令、用户自备 BGM 均已实现；M3 功能收口。
 
 **DoD**：一个外部参考仓库中的案例，经 `distill` 产出通过 lint 的 kit，并成功出一支片。
 
