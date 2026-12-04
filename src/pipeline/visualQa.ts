@@ -158,7 +158,7 @@ export async function runVisualQa(opts: {
     const client = new LlmClient(cfg);
     res = await client.chat(
       [{ role: 'user', content: [...images, { type: 'text', text: promptFor(labels, sheets.length) }] }],
-      { model: cfg.models.vision, maxTokens: 4096, temperature: 0 },
+      { model: cfg.models.vision, maxTokens: 8192, temperature: 0 },
     );
     const parsed = IssuesSchema.parse(extractJson(res.text));
     base.issues = parsed.issues;

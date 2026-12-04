@@ -1,0 +1,21 @@
+id: lineart-whiteboard
+name: 手绘线稿白板风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [explainer, science, history, kids]
+aspectRatios: [16:9]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [科普, 历史, 故事, 冷知识, 趣味, 儿童, 动物, 生活, 为什么, 原理, 速览, 漫画]
+bestFor: 泛科普、历史速览、轻松解释、动物/生活类冷知识
+avoidFor: 严肃商业/金融、暗黑电影感、精密机械结构拆解
+fonts: [KaiTi, Microsoft YaHei]
+provenance:
+  origin: 自研（v1 第三套精校）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png
