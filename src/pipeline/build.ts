@@ -385,7 +385,22 @@ async function renderSceneClips(
       name: `${project.slug}-${timing.scene.id}`,
       createdAt: '1970-01-01T00:00:00.000Z',
     });
-    await renderComposition(compDir, clip, quality, project.fps, false);
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await renderComposition(compDir, clip, quality, project.fps, false, 1);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        await fs.rm(clip, { force: true }).catch(() => {});
+        if (attempt === 0) {
+          console.warn(`[build] scene ${timing.scene.id} render failed, retrying…`);
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+    }
+    if (lastError) throw lastError;
     // Windows may keep a handle on Chrome's state briefly; cleanup is best-effort.
     await fs.rm(compDir, { recursive: true, force: true }).catch(() => {});
     rendered += 1;

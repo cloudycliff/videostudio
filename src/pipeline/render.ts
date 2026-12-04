@@ -10,13 +10,12 @@ export async function renderComposition(
   quality: string,
   fps: number,
   verbose = true,
+  workers?: number,
 ): Promise<void> {
   await ensureDir(path.dirname(outFile));
-  const res = await run(
-    process.execPath,
-    [HF_BIN, 'render', compDir, '-o', outFile, '-q', quality, '-f', String(fps)],
-    { cwd: compDir, verbose },
-  );
+  const args = [HF_BIN, 'render', compDir, '-o', outFile, '-q', quality, '-f', String(fps)];
+  if (workers) args.push('-w', String(workers));
+  const res = await run(process.execPath, args, { cwd: compDir, verbose });
   if (res.code !== 0) {
     throw new Error(`hyperframes render failed (${res.code})\n${res.stderr.slice(-4000)}`);
   }
