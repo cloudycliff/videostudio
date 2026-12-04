@@ -20,12 +20,12 @@
     }
   },
   "matrix": {
-    "description": "矩阵或热力示意，用于展示两两关系",
+    "description": "双轴关系矩阵：用行列标签和 1~3 个高亮交点表达两类事物的关系。只在台词确实涉及两轴关系时使用。",
     "props": {
       "title": "string, <= 16 chars",
-      "size": "number, 4~6",
-      "hotRow": "number, 0..size-1",
-      "hotCol": "number, 0..size-1",
+      "rows": "string[], 2~4 个行标签, 每项 <= 6 字",
+      "cols": "string[], 3~6 个列标签, 每项 <= 6 字",
+      "hot": "[rowIndex, colIndex][], 1~3 个高亮交点, 索引从 0 开始",
       "legendHot": "string, <= 6 chars",
       "legendCold": "string, <= 6 chars"
     }

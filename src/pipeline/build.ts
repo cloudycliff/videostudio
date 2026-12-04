@@ -100,6 +100,39 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
       };
     }
     case 'matrix': {
+      const rows = Array.isArray(p.rows) ? (p.rows as string[]) : null;
+      const cols = Array.isArray(p.cols) ? (p.cols as string[]) : null;
+      if (rows?.length && cols?.length) {
+        const hot = new Set(
+          (Array.isArray(p.hot) ? (p.hot as unknown[]) : [])
+            .filter((x): x is [number, number] => Array.isArray(x) && x.length === 2)
+            .map(([r, c]) => `${r}:${c}`),
+        );
+        const head = [
+          '<div class="matrix-corner"></div>',
+          ...cols.map((c) => `<div class="matrix-col-head">${esc(String(c))}</div>`),
+        ].join('');
+        const body = rows
+          .map((r, ri) =>
+            [
+              `<div class="matrix-row-head">${esc(String(r))}</div>`,
+              ...cols.map(
+                (_, ci) =>
+                  `<div class="cell${hot.has(`${ri}:${ci}`) ? ' hot-2' : ''}" data-layout-ignore></div>`,
+              ),
+            ].join(''),
+          )
+          .join('');
+        return {
+          title: esc(String(p.title ?? '')),
+          size: cols.length,
+          tableHtml: head + body,
+          legacyHtml: '',
+          legendHot: esc(String(p.legendHot ?? '')),
+          legendCold: esc(String(p.legendCold ?? '')),
+        };
+      }
+
       const n = Number(p.size ?? 6);
       const hotRow = Number(p.hotRow ?? -1);
       const hotCol = Number(p.hotCol ?? -1);
@@ -117,7 +150,8 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
       return {
         title: esc(String(p.title ?? '')),
         size: n,
-        cells: cells.join(''),
+        tableHtml: '',
+        legacyHtml: `<div class="matrix" style="--matrix-n:${n}">${cells.join('')}</div>`,
         legendHot: esc(String(p.legendHot ?? '')),
         legendCold: esc(String(p.legendCold ?? '')),
       };
@@ -320,7 +354,7 @@ async function renderSceneClips(
     const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts);
     const key = sha256(
       [
-        'm2.4',
+        'm2.5',
         kitRaw,
         css,
         sceneHtml,
@@ -424,7 +458,7 @@ export async function build(
 
   const inputHash = sha256(
     [
-      'm2.4',
+      'm2.5',
       kit.tokensRaw,
       css,
       componentFiles.map((f) => f + '\u0000' + componentTexts[f]).join('\n'),
