@@ -207,7 +207,7 @@ preview: preview/frame-01.png
 
 - 当前已实现 **4 套**：`tech-editorial-dark`（暗色科技编辑）、`warm-paper-desk`（暖色纸面讲解）、`lineart-whiteboard`（手绘线稿）、`blackgold-glow`（暗金商业）。覆盖暗色 / 暖色 / 手绘 / 暗金四种视觉方向；后续见 §3.7。
 - 选择在 `plan` 阶段完成，输出**一个** kit 与理由：显式指定优先；`--style auto` 时按 `kit.yaml` 的 `keywords`、画幅、语言、音频模式确定性打分取 Top 1（实现见 `src/kit/select.ts`）。
-- 多风格对比（原 Bake-off）降级为可选命令 `video explore <slug> --kits a,b,c`：每套各出 1 帧拼图，供人调试用，**不进入默认流水线**。
+- 多风格对比（原 Bake-off）已实现为可选命令 `video explore <slug> --kits a,b,c`：同一场景每套各出 1 帧，生成 `boards/explore.{png,html,json}`，供人调试用，**不进入默认流水线**。
 
 ### 3.7 风格库路线图（Curated Seed Pack）
 
@@ -557,7 +557,8 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 | `video run <slug>` | 从当前状态跑到交付 | 停于闸门或 BLOCKED；`--no-visual` 跳过 L2 |
 | `video build <slug>` | 低层构建：TTS → 场景渲染 → 拼接 → 混音 | `--force`、`--quality`、`--no-visual` |
 | `video status <slug>` | 状态、产物哈希、下一步 | |
-| `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast |
+| `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast；`--visual` 加跑 L2 |
+| `video explore <slug> [--kits a,b,c]` | 同一场景多 kit 对比板 | 本地渲染，不调 LLM |
 | `video compliance <text>` | 文案合规扫描 | block 时退出码 4 |
 | `video kit lint <id>` / `video kit show <id>` | 风格资产校验与元数据 | |
 | `video distill <image> --id <id>` | 参考图 → kit | 可选 `--base`、`--name`、`--force` |

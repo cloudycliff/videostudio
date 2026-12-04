@@ -266,7 +266,7 @@ interface Timing {
   duration: number;
 }
 
-function buildSceneHtml(
+export function buildSceneHtml(
   project: Project,
   audio: AudioMeta,
   timing: Timing,

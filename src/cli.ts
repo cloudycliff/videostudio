@@ -10,6 +10,7 @@ import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
 import { runCheck } from './pipeline/qa.js';
 import { distill } from './pipeline/distill.js';
+import { explore } from './pipeline/explore.js';
 import { loadSources, loadLock, syncSource, sourceStatus } from './sources/registry.js';
 import { loadRules, scanText, verdictOf } from './compliance/scan.js';
 import { lintKit, loadKit } from './kit/load.js';
@@ -41,6 +42,7 @@ const USAGE = `
                 [--quality draft|looks|delivery] [--no-visual]
   status <slug>             查看项目状态与产物
   qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
+  explore <slug> [--kits a,b,c]  同一场景多 kit 定妆对比板（boards/explore.*）
   compliance <text>         用当前规则包扫描一段文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
                              [--base tech-editorial-dark] [--name "..."] [--force]
@@ -68,6 +70,7 @@ async function main(): Promise<number> {
       base: { type: 'string' },
       name: { type: 'string' },
       bgm: { type: 'string' },
+      kits: { type: 'string' },
       'no-visual': { type: 'boolean', default: false },
       visual: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -305,6 +308,18 @@ async function main(): Promise<number> {
       return failed ? 1 : 0;
     }
     throw new Error(`unknown sources subcommand: ${sub}`);
+  }
+
+  if (cmd === 'explore') {
+    if (!sub) throw new Error('usage: video explore <slug> [--kits a,b,c]');
+    const ids = values.kits
+      ? values.kits.split(',').map((s) => s.trim()).filter(Boolean)
+      : undefined;
+    const res = await explore(sub, ids);
+    console.log(`[explore] ${res.kits.join(', ')}`);
+    console.log(`[explore] board: ${res.board}`);
+    console.log(`[explore] html:  ${res.html}`);
+    return 0;
   }
 
   if (cmd === 'kit') {
