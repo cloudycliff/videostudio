@@ -117,7 +117,7 @@ function buildPrompt(
     '3. id 连续：场景 S01、S02…；台词 L01、L02…。',
     '4. 第一个场景用 title 组件做开场，最后一个场景用 title 组件收尾。',
     '5. 每个场景只用 ' + componentList.join(' / ') + ' 中的组件，不得自造字段。',
-    '6. 使用 matrix 时必须提供 rows / cols / hot，行列标签要与台词内容对应，不得使用旧的 size/hotRow/hotCol。',
+    '6. 使用 matrix 时必须提供 rows / cols / hot；行列标签要与台词对应、必须是不同维度且不得重复，不得使用旧的 size/hotRow/hotCol。',
     '7. 不出现极限词（最、第一、国家级、100%）、医疗断言、引流话术。',
     '8. title 是整片标题（<= 20 字）。',
     '',
