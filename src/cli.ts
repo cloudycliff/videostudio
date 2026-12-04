@@ -9,6 +9,7 @@ import { planProject } from './pipeline/plan.js';
 import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
 import { runCheck } from './pipeline/qa.js';
+import { distill } from './pipeline/distill.js';
 import { loadRules, scanText, verdictOf } from './compliance/scan.js';
 import { lintKit, loadKit } from './kit/load.js';
 import { loadLlmConfig, llmConfigStatus } from './llm/config.js';
@@ -36,6 +37,8 @@ const USAGE = `
   status <slug>             查看项目状态与产物
   qa <slug>                 对已生成的 composition 跑 lint/runtime/layout/contrast 检查
   compliance <text>         用当前规则包扫描一段文案，输出告警与结论
+  distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
+                             [--base tech-editorial-dark] [--name "..."] [--force]
 
   M0 只有这一条主链路：projects/<slug>/{project.json,script.json,storyboard.json} → deliverables/video.mp4
 `;
@@ -53,6 +56,9 @@ async function main(): Promise<number> {
       aspect: { type: 'string' },
       style: { type: 'string' },
       language: { type: 'string' },
+      id: { type: 'string' },
+      base: { type: 'string' },
+      name: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -193,6 +199,20 @@ async function main(): Promise<number> {
     }
     if (!findings.length) console.log('  no findings');
     return verdict === 'block' ? 4 : 0;
+  }
+
+  if (cmd === 'distill') {
+    if (!sub) throw new Error('usage: video distill <image> --id <kit-id>');
+    if (!values.id) throw new Error('缺少 --id');
+    const res = await distill({
+      image: sub,
+      id: values.id,
+      base: values.base,
+      name: values.name,
+      force: values.force,
+    });
+    console.log(`[distill] ${res.profile.name} -> ${res.dir}`);
+    return 0;
   }
 
   if (cmd === 'kit') {
