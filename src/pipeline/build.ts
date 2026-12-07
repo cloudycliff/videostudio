@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { loadKit, tokensToCss } from '../kit/load.js';
+import { loadKit, loadComponentAssets, tokensToCss, type LoadedKit } from '../kit/load.js';
 import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
@@ -20,7 +20,12 @@ import {
 import { aigcBadgeHtml, AIGC_CSS, AIGC_LABEL_TEXT } from './aigc.js';
 import { recordAssets, licenseTable, unverifiedAssets } from '../assets/manifest.js';
 import { checkDeliveredVideo, mergeCompliance } from '../compliance/deliver.js';
-import { loadLlmConfig } from '../llm/config.js';
+import { loadLlmConfig, type LlmConfig } from '../llm/config.js';
+import { reviseSceneProps } from './revise.js';
+import { LlmClient } from '../llm/client.js';
+import { loadPricing, costFor } from '../llm/pricing.js';
+import { appendUsage } from '../llm/usage.js';
+import type { VisualReport } from './visualQa.js';
 
 export interface Project {
   aspectRatio?: string;
@@ -450,6 +455,65 @@ async function renderSceneClips(
 
   return { clips, rendered, reused };
 }
+async function reviseBlockedScenes(args: {
+  pdir: string;
+  allScenes: StoryboardScene[];
+  storyboard: { scenes: StoryboardScene[] };
+  visual: VisualReport;
+  cfg: LlmConfig;
+  kit: LoadedKit;
+}): Promise<{ changed: number; ids: string[] }> {
+  const { pdir, allScenes, storyboard, visual, cfg, kit } = args;
+  const assets = await loadComponentAssets(kit);
+  const client = new LlmClient(cfg);
+  const pricing = await loadPricing(cfg);
+  const seen = new Set<string>();
+  const ids: string[] = [];
+
+  for (const issue of visual.issues) {
+    if (issue.severity !== 'block' || !issue.sceneId || seen.has(issue.sceneId)) continue;
+    if (ids.length >= 2) break;
+    const scene = allScenes.find((s) => s.id === issue.sceneId);
+    if (!scene || scene.component === 'brand') continue;
+    try {
+      const out = await reviseSceneProps(
+        client,
+        cfg.models.coder,
+        scene,
+        issue.message,
+        assets.schema,
+      );
+      const nextProps = { ...out.props };
+      scene.props = nextProps;
+      const target = storyboard.scenes.find((s) => s.id === scene.id);
+      if (target) target.props = nextProps;
+      await appendUsage(pdir, {
+        at: new Date().toISOString(),
+        purpose: 'qa-revise',
+        model: cfg.models.coder,
+        protocol: out.result.protocol,
+        input: out.result.usage.input,
+        output: out.result.usage.output,
+        costUsd: costFor(
+          pricing,
+          cfg,
+          cfg.models.coder,
+          out.result.usage.input,
+          out.result.usage.output,
+        ),
+        latencyMs: out.result.latencyMs,
+      });
+      seen.add(issue.sceneId);
+      ids.push(issue.sceneId);
+    } catch (err) {
+      console.warn(
+        `[qa] 场景 ${issue.sceneId} 自动重写失败：${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  return { changed: ids.length, ids };
+}
+
 export async function build(
   slug: string,
   opts: { force?: boolean; quality?: string; visual?: boolean; compliance?: boolean } = {},
@@ -549,13 +613,45 @@ export async function build(
     const labels = timings.map(
       (t, i) => `${t.scene.id} @ ${midpoints[i].toFixed(1)}s`,
     );
-    const visual = await runVisualQa({
+    const sceneIds = timings.map((t) => t.scene.id);
+    let visual = await runVisualQa({
       compDir,
       projectDir: pdir,
       cfg: llmCfg,
       times: midpoints,
       labels,
+      sceneIds,
     });
+
+    if (visual && !visual.ok && llmCfg.qa.autoRetry) {
+      const revised = await reviseBlockedScenes({
+        pdir,
+        allScenes,
+        storyboard,
+        visual,
+        cfg: llmCfg,
+        kit,
+      });
+      if (revised.changed > 0) {
+        await writeJson(path.join(pdir, 'storyboard.json'), storyboard);
+        const repairedHtml = buildHtml(project, audio, timings, componentTexts, brandRender);
+        await writeText(path.join(compDir, 'index.html'), repairedHtml);
+        const recheck = await runCheck(compDir, pdir);
+        if (!recheck.ok) {
+          throw new Error(`重写后 QA 未通过：${recheck.errors} 个错误`);
+        }
+        visual = await runVisualQa({
+          compDir,
+          projectDir: pdir,
+          cfg: llmCfg,
+          times: midpoints,
+          labels,
+          sceneIds,
+        });
+        console.log(`[qa] 自动重写 ${revised.changed} 个场景（${revised.ids.join(', ')}）`);
+      }
+    }
+
     if (visual?.error) console.warn(`[qa] 视觉检查未完成：${visual.error}`);
     if (visual && !visual.ok) {
       const blocked = visual.issues.filter((i) => i.severity === 'block').length;

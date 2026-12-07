@@ -37,3 +37,4 @@ qa:
   visual: true
   maxFrames: 4
   blockOnVisual: false      # true 时，block 级视觉问题会中止构建
+  autoRetry: false          # true 时，block 级问题会自动重写该场景并重渲一次

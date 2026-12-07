@@ -17,6 +17,7 @@ export interface QaConfig {
   visual: boolean;
   maxFrames: number;
   blockOnVisual: boolean;
+  autoRetry: boolean;
 }
 
 export interface LlmConfig {
@@ -97,6 +98,7 @@ export function parseLlmConfig(raw: unknown): LlmConfig | null {
       visual: qa.visual !== false,
       maxFrames: num(qa.maxFrames, 4, 1),
       blockOnVisual: qa.blockOnVisual === true,
+      autoRetry: qa.autoRetry === true,
     },
   };
 }

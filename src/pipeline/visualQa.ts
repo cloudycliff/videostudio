@@ -13,6 +13,7 @@ import { extractJson } from '../llm/json.js';
 
 export interface VisualIssue {
   frame: number;
+  sceneId?: string;
   severity: 'block' | 'warn';
   category: string;
   message: string;
@@ -85,6 +86,7 @@ export async function runVisualQa(opts: {
   cfg: LlmConfig;
   times: number[];
   labels: string[];
+  sceneIds?: string[];
 }): Promise<VisualReport | null> {
   const { cfg } = opts;
   if (!cfg.qa.visual) return null;
@@ -176,7 +178,10 @@ export async function runVisualQa(opts: {
     });
 
     const parsed = IssuesSchema.parse(extractJson(res.text));
-    base.issues = parsed.issues;
+    base.issues = parsed.issues.map((i) => ({
+      ...i,
+      sceneId: opts.sceneIds?.[i.frame - 1],
+    }));
     base.ok = !parsed.issues.some((i) => i.severity === 'block');
   } catch (err) {
     base.error = err instanceof Error ? err.message.slice(0, 400) : String(err);
