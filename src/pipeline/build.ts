@@ -5,10 +5,11 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
-import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips, tagAigc } from './render.js';
+import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips, scaleVideo, tagAigc } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
 import { computeTimings } from './timings.js';
+import { renderPreset, outputSize, needsDownscale, type Resolution } from './resolution.js';
 import { loadBrand, brandLogoPath, type Brand } from '../brand/config.js';
 import {
   injectBrandScenes,
@@ -29,6 +30,7 @@ import type { VisualReport } from './visualQa.js';
 
 export interface Project {
   aspectRatio?: string;
+  resolution?: string;
   aigcLabel?: boolean;
   brand?: { enabled?: boolean };
   schemaVersion: number;
@@ -229,6 +231,15 @@ export function buildHtml(
         : `enter('[data-scene="${t.scene.id}"] .anim', ${(t.start + 0.08).toFixed(3)});`,
     )
     .join('\n');
+  // Long static scenes otherwise read as "nothing happens" in QA; a slow glow
+  // drift keeps the frame alive without adding motion the style wouldn't use.
+  const drifts = timings
+    .filter((t) => t.duration > 3)
+    .map(
+      (t) =>
+        `drift('[data-scene="${t.scene.id}"] .scene-glow', ${t.start.toFixed(3)}, ${t.duration.toFixed(3)});`,
+    )
+    .join('\n');
   const captionTweens = project.audio.voiceover
     ? audio.lines
         .map(
@@ -275,7 +286,13 @@ ${captionsHtml}
       if (!nodes.length) return;
       tl.fromTo(nodes, { opacity: 1, y: 10 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out", stagger: 0.06 }, at);
     };
+    const drift = (sel, at, dur) => {
+      const nodes = Array.from(document.querySelectorAll(sel));
+      if (!nodes.length) return;
+      tl.fromTo(nodes, { opacity: 0.4 }, { opacity: 1, duration: dur, ease: "none" }, at);
+    };
 ${enters}
+${drifts}
 ${captionTweens}
     tl.seek(0);
     window.__timelines["main"] = tl;
@@ -366,6 +383,10 @@ ${captionsHtml}
     if (nodes.length) {
       tl.fromTo(nodes, { opacity: 1, y: 10 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out", stagger: 0.06 }, 0);
     }
+    const glow = document.querySelector('[data-scene="${timing.scene.id}"] .scene-glow');
+    if (glow && ${timing.duration.toFixed(3)} > 3) {
+      tl.fromTo(glow, { opacity: 0.4 }, { opacity: 1, duration: ${timing.duration.toFixed(3)}, ease: "none" }, 0);
+    }
 ${captionTweens}
     tl.seek(0);
     window.__timelines["main"] = tl;
@@ -386,6 +407,7 @@ async function renderSceneClips(
   quality: string,
   force: boolean,
   brand: BrandRender | null,
+  resolutionPreset: string | null,
 ): Promise<{ clips: string[]; rendered: number; reused: number }> {
   const clips: string[] = [];
   let rendered = 0;
@@ -406,6 +428,7 @@ async function renderSceneClips(
         timing.start.toFixed(3),
         timing.duration.toFixed(3),
         String(project.fps),
+        resolutionPreset ?? 'base',
       ].join('\u0000'),
     ).replace('sha256:', '');
     const clip = path.join(clipDir, `${key}.mp4`);
@@ -432,7 +455,7 @@ async function renderSceneClips(
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        await renderComposition(compDir, clip, quality, project.fps, false, 1);
+        await renderComposition(compDir, clip, quality, project.fps, false, 1, resolutionPreset);
         lastError = null;
         break;
       } catch (err) {
@@ -663,6 +686,13 @@ export async function build(
       );
     }
   }
+  const targetResolution = (project.resolution ?? '1080p') as Resolution;
+  const preset = renderPreset(project.aspectRatio ?? '16:9', targetResolution);
+  if (targetResolution !== '1080p' && !preset) {
+    console.warn(
+      `[build] ${project.aspectRatio ?? '16:9'} 不支持 ${targetResolution}，按 1080p 输出`,
+    );
+  }
   const scenes = await renderSceneClips(
     pdir,
     project,
@@ -674,9 +704,21 @@ export async function build(
     opts.quality ?? 'looks',
     Boolean(opts.force),
     brandRender,
+    targetResolution === '1080p' ? null : preset,
   );
   const expected = timings.reduce((s, t) => s + t.duration, 0);
   await concatClips(scenes.clips, rawVideo, expected, project.fps);
+
+  let finalVideo = rawVideo;
+  if (needsDownscale(project.aspectRatio ?? '16:9', targetResolution)) {
+    const size = outputSize(project.aspectRatio ?? '16:9', targetResolution);
+    if (size) {
+      const scaled = path.join(pdir, 'renders', 'raw-scaled.mp4');
+      await scaleVideo(rawVideo, scaled, size[0], size[1]);
+      finalVideo = scaled;
+      console.log(`[build] 超采样后降采样到 ${size[0]}×${size[1]}`);
+    }
+  }
   console.log(`[build] scenes rendered=${scenes.rendered} reused=${scenes.reused}`);
 
   const bgmPath = path.join(pdir, 'audio', 'bgm.wav');
@@ -693,7 +735,7 @@ export async function build(
     await buildBgm(audio.durationS + 0.5, bgmPath);
   }
   await mixAudio(voicePath, bgmPath, mixPath, project.audio.bgmVolume ?? 0.32);
-  await muxVideo(rawVideo, mixPath, outFile);
+  await muxVideo(finalVideo, mixPath, outFile);
 
   const aigcEnabled = project.aigcLabel !== false;
   if (aigcEnabled) {
@@ -782,7 +824,7 @@ export async function build(
       '',
       `- 成片：\`deliverables/video.mp4\``,
       `- 时长：${videoDuration.toFixed(2)}s · ${project.fps}fps · ${project.width}×${project.height}`,
-      `- 画幅：${project.aspectRatio ?? '16:9'} · 风格：\`${project.kit.id}@${project.kit.version}\``,
+      `- 画幅：${project.aspectRatio ?? '16:9'} · 输出 ${project.resolution ?? '1080p'} · 风格：\`${project.kit.id}@${project.kit.version}\``,
       `- 品牌：片头 ${brandCfg?.intro.enabled ? '开' : '关'} / 片尾 ${
         brandCfg?.outro.enabled ? '开' : '关'
       } / 水印 ${brandCfg?.watermark.enabled ? '开' : '关'}`,
@@ -807,6 +849,7 @@ export async function build(
     builtAt: new Date().toISOString(),
     audioDurationS: audio.durationS,
     videoDurationS: Number(videoDuration.toFixed(3)),
+    resolution: project.resolution ?? '1080p',
     frames: Math.round(audio.durationS * project.fps),
     quality: opts.quality ?? 'looks',
     cacheHit: false,

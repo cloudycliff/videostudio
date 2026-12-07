@@ -33,7 +33,7 @@ const USAGE = `
   llm check [--models]      用 config/llm.yaml 发一次最小请求，验证协议/模型/凭据
   llm billing               查看中转账户额度与近 30 天用量
   cost <slug>               汇总该项目的 LLM 调用次数、token 与费用
-  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id] [--bgm file] [--platform douyin|xiaohongshu|bilibili] [--fact-check]
+  init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9|9:16|1:1|3:4] [--resolution 1080p|1440p|4k] [--style kit-id] [--bgm file] [--platform douyin|xiaohongshu|bilibili] [--fact-check]
   plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
   run <slug>                从批准状态跑到成片（无人值守）[--no-visual] [--no-compliance]
@@ -65,6 +65,7 @@ async function main(): Promise<number> {
       models: { type: 'boolean', default: false },
       topic: { type: 'string' },
       duration: { type: 'string' },
+      resolution: { type: 'string' },
       aspect: { type: 'string' },
       style: { type: 'string' },
       language: { type: 'string' },
@@ -145,6 +146,7 @@ async function main(): Promise<number> {
       bgmFile: values.bgm,
       platform: values.platform,
       factCheck: values['fact-check'],
+      resolution: values.resolution,
       force: values.force,
     });
     console.log(`[init] ${dir}`);

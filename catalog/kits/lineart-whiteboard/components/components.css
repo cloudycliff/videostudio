@@ -46,7 +46,11 @@ body {
 }
 
 .scene-glow {
-  display: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 82% 12%, var(--color-accent-soft) 0%, transparent 72%);
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 /* ---------- title ---------- */
@@ -178,7 +182,7 @@ body {
 .matrix-table {
   display: grid;
   gap: var(--space-8);
-  grid-template-columns: max-content repeat(var(--matrix-cols), var(--space-64));
+  grid-template-columns: max-content repeat(var(--matrix-cols), 76px);
   align-items: center;
 }
 
@@ -189,7 +193,7 @@ body {
 .matrix-col-head,
 .matrix-row-head {
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-size: calc(var(--fs-micro) * 1.2);
   color: var(--color-text-muted);
 }
 
@@ -211,8 +215,8 @@ body {
 }
 
 .cell {
-  width: var(--space-64);
-  height: var(--space-64);
+  width: 76px;
+  height: 76px;
   border: 2px solid var(--color-text);
   border-radius: 10px 14px 8px 16px;
   background: var(--color-surface);
@@ -238,7 +242,7 @@ body {
   display: flex;
   gap: var(--space-24);
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-size: calc(var(--fs-micro) * 1.15);
   color: var(--color-text-muted);
 }
 

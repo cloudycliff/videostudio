@@ -2,6 +2,7 @@ import path from 'node:path';
 import { PROJECTS_DIR } from '../lib/paths.js';
 import { loadKit } from '../kit/load.js';
 import { writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
+import { renderPreset, type Resolution } from './resolution.js';
 
 export interface InitOptions {
   slug: string;
@@ -13,6 +14,7 @@ export interface InitOptions {
   bgmFile?: string;
   platform?: string;
   factCheck?: boolean;
+  resolution?: string;
   force?: boolean;
 }
 
@@ -56,6 +58,13 @@ export async function initProject(opts: InitOptions): Promise<string> {
   }
   const language = opts.language ?? 'zh';
   const durationS = opts.durationS ?? 45;
+  const resolution = opts.resolution ?? '1080p';
+  if (!['1080p', '1440p', '4k'].includes(resolution)) {
+    throw new Error(`不支持的分辨率：${resolution}（可选：1080p / 1440p / 4k）`);
+  }
+  if (resolution !== '1080p' && !renderPreset(aspectRatio, resolution as Resolution)) {
+    throw new Error(`${aspectRatio} 暂不支持 ${resolution} 输出（仅 16:9 / 9:16 / 1:1 可升采样）`);
+  }
 
   const project = {
     schemaVersion: 1,
@@ -64,6 +73,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
     topic: opts.topic,
     targetDurationS: durationS,
     aspectRatio,
+    resolution,
     language,
     targetPlatform: opts.platform ?? 'generic',
     factCheck: opts.factCheck === true,

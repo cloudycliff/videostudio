@@ -578,7 +578,7 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 
 | 命令 | 作用 | 备注 |
 |---|---|---|
-| `video init <slug> --topic "..."` | 创建项目、写 `project.json` / `brief.md` | `--style auto\|<kit-id>`、`--bgm <file>` |
+| `video init <slug> --topic "..."` | 创建项目、写 `project.json` / `brief.md` | `--style auto\|<kit-id>`、`--bgm <file>`、`--aspect`、`--resolution` |
 | `video plan <slug>` | 提纲 + 台词 + 选 kit + 定妆帧 + 合规自检 | 输出审批卡 `reports/plan-card.md` |
 | `video approve <slug>` | 批准并绑定哈希 | brief / script / kit |
 | `video run <slug>` | 从当前状态跑到交付 | 停于闸门或 BLOCKED；`--no-visual` 跳过 L2 |
@@ -820,6 +820,8 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **事实性断言**：`--fact-check` 开启后 plan 输出 claims 表，含类型、依据与风险等级，写入 `reports/claims.json`。
 - ✅ **3:4 画幅**：四套 kit 增加 3:4 profile，实测 m9-34（1080×1440，36.76s）。
 - ✅ **Studio 预览**：`video preview <slug> [--stop]` 后台打开/停止 HyperFrames Studio。
+- ✅ **输出分辨率**：1080p / 1440p / 4K；1440p 以 4K 渲染后 lanczos 降采样，3:4 仅支持 1080p。
+- ✅ **细节打磨**：矩阵单元格 76px、标签字号上调；长场景增加 glow 漂移；竖屏/3:4 留白收紧。
 
 ### 待确认
 
@@ -829,7 +831,7 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 
 ### 可选优化（不阻塞交付）
 
-- **matrix 可读性**：16:9 下矩阵单元格与行列标签偏小，成片中难以辨认（`m3-auto` 视觉 QA 报 block）。方向：放大单元格/字号，或在不适合的题材下从候选组件中禁用 matrix。
+- ~~**matrix 可读性**~~：已放大单元格（64→76px）与行列标签字号；16:9 与竖屏均可读。
+- ~~**静态段**~~：超过 3s 的场景增加 `scene-glow` 缓慢透明度漂移，消除“画面无变化”警告。
 - **字幕 `.clip` 语义**：caption 未加 `.clip`，Studio 编辑目标与 lint 有警告；需要确认共享 `.clip` 样式不会破坏底部定位。
 - **本地字体**：当前只有 `src: local()`，换机器或云端渲染会回退；后续可打包 Noto Sans SC 子集。
-- **静态段**：信息型场景停留超过 3s 会触发 craft 警告；可加 `data-hold` 或轻微动效。

@@ -11,10 +11,12 @@ export async function renderComposition(
   fps: number,
   verbose = true,
   workers?: number,
+  resolution?: string | null,
 ): Promise<void> {
   await ensureDir(path.dirname(outFile));
   const args = [HF_BIN, 'render', compDir, '-o', outFile, '-q', quality, '-f', String(fps)];
   if (workers) args.push('-w', String(workers));
+  if (resolution) args.push('--resolution', resolution);
   const res = await run(process.execPath, args, { cwd: compDir, verbose });
   if (res.code !== 0) {
     throw new Error(`hyperframes render failed (${res.code})\n${res.stderr.slice(-4000)}`);
@@ -181,6 +183,24 @@ export async function muxVideo(videoFile: string, audioFile: string, outFile: st
     '-map', '0:v:0', '-map', '1:a:0',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
     '-shortest', '-movflags', '+faststart',
+    outFile,
+  ]);
+}
+
+export async function scaleVideo(
+  input: string,
+  outFile: string,
+  width: number,
+  height: number,
+): Promise<void> {
+  await ensureDir(path.dirname(outFile));
+  await runOrThrow('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-i', input,
+    '-vf', `scale=${width}:${height}:flags=lanczos`,
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
+    '-pix_fmt', 'yuv420p',
+    '-movflags', '+faststart',
     outFile,
   ]);
 }
