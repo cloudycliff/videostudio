@@ -9,6 +9,7 @@ import { planProject } from './pipeline/plan.js';
 import { approve } from './pipeline/approve.js';
 import { runProject } from './pipeline/run.js';
 import { runCheck } from './pipeline/qa.js';
+import { openProject, type OpenTarget } from './pipeline/open.js';
 import { distill } from './pipeline/distill.js';
 import { explore } from './pipeline/explore.js';
 import { loadSources, loadLock, syncSource, sourceStatus } from './sources/registry.js';
@@ -44,6 +45,7 @@ const USAGE = `
   status <slug>             查看项目状态与产物
   qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
   preview <slug> [--stop]   在 HyperFrames Studio 打开已构建的 composition
+  open <slug> [--plan|--board|--video] [--print]  浏览器打开计划卡/对比板/成片
   explore <slug> [--kits a,b,c]  同一场景多 kit 定妆对比板（boards/explore.*）
   compliance <text> [--platform p]  用规则包扫描文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
@@ -79,6 +81,10 @@ async function main(): Promise<number> {
       stop: { type: 'boolean', default: false },
       'no-visual': { type: 'boolean', default: false },
       'no-compliance': { type: 'boolean', default: false },
+      plan: { type: 'boolean', default: false },
+      board: { type: 'boolean', default: false },
+      video: { type: 'boolean', default: false },
+      print: { type: 'boolean', default: false },
       visual: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -330,6 +336,20 @@ async function main(): Promise<number> {
     console.log(`[explore] ${res.kits.join(', ')}`);
     console.log(`[explore] board: ${res.board}`);
     console.log(`[explore] html:  ${res.html}`);
+    return 0;
+  }
+
+  if (cmd === 'open') {
+    if (!sub) throw new Error('usage: video open <slug> [--plan|--board|--video] [--print]');
+    const target: OpenTarget | undefined = values.plan
+      ? 'plan'
+      : values.board
+        ? 'board'
+        : values.video
+          ? 'video'
+          : undefined;
+    const file = await openProject(sub, { target, print: values.print });
+    console.log(`[open] ${file}`);
     return 0;
   }
 

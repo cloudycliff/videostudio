@@ -586,6 +586,7 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 | `video status <slug>` | 状态、产物哈希、下一步 | |
 | `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast；`--visual` 加跑 L2 |
 | `video preview <slug> [--stop]` | 在 HyperFrames Studio 打开 composition | 后台预览，支持停止 |
+| `video open <slug> [--plan\|--board\|--video]` | 浏览器打开计划卡/对比板/成片 | `--print` 只输出路径 |
 | `video explore <slug> [--kits a,b,c]` | 同一场景多 kit 对比板 | 本地渲染，不调 LLM |
 | `video compliance <text>` | 文案合规扫描 | `--platform` 叠加平台规则；block 时退出码 4 |
 | `video kit lint <id>` / `video kit show <id>` | 风格资产校验与元数据 | |
@@ -786,9 +787,15 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 **DoD**：一个外部参考仓库中的案例，经 `distill` 产出通过 lint 的 kit，并成功出一支片。
 
-### M4 · DeepSeek Harness 插件（可选）
+### M4 · 宿主接入策略（已收敛）
 
-CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
+**结论：不做 dsh 插件，也不做 MCP server。** 宿主无关的 `skills/video-director/SKILL.md` + 本地预览已经覆盖实际需求，且不承担 Developer Preview 的 API 维护成本。
+
+- `skills/video-director/SKILL.md`：任何 agent 宿主（Claude Code / Cursor / dsh）都能按说明驱动 CLI；包含命令、退出码、规则与产物位置。
+- `video open <slug> [--plan|--board|--video]`：浏览器打开计划卡（自动转 HTML）、对比板、定妆帧或成片；`--print` 只输出路径。
+- `video preview <slug>`：需要精修时进入 HyperFrames Studio。
+
+**何时重新考虑插件**：只有当 dsh 成为日常主入口、且需要把插件分发给他人时才做；届时先做 3 个工具验证长任务与取消语义。
 
 ---
 
@@ -822,6 +829,7 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **Studio 预览**：`video preview <slug> [--stop]` 后台打开/停止 HyperFrames Studio。
 - ✅ **输出分辨率**：1080p / 1440p / 4K；1440p 以 4K 渲染后 lanczos 降采样，3:4 仅支持 1080p。
 - ✅ **细节打磨**：矩阵单元格 76px、标签字号上调；长场景增加 glow 漂移；竖屏/3:4 留白收紧。
+- ✅ **宿主接入**：不做 dsh 插件/MCP；用宿主无关的 `skills/video-director/SKILL.md` + `video open` 覆盖入口与审阅需求。
 
 ### 待确认
 
