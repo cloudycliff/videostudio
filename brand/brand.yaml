@@ -1,0 +1,17 @@
+schemaVersion: 1
+name: 我的频道
+logo: brand/logo.svg
+intro:
+  enabled: true
+  durationS: 2.5
+  tagline: 每周一个新问题
+outro:
+  enabled: true
+  durationS: 3.0
+  tagline: 关注我，下期见
+watermark:
+  enabled: true
+  position: top-right
+  widthPct: 12
+  opacity: 0.85
+  marginPct: 4

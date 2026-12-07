@@ -616,6 +616,23 @@ budget: { tokensPerProject }
 - 可在 `pricing.models` 用 `inputPerMTok / outputPerMTok` 覆盖，`pricing.source: manual` 时完全不请求远端。
 - `video cost <slug>` 汇总项目费用；`video llm billing` 查看中转账户额度与近 30 天用量；计划卡上同时显示本次 plan 的调用次数与费用。
 
+### 9.5 品牌素材（片头 / 片尾 / 水印）
+
+`brand/brand.yaml` 定义 IP 向素材，所有项目默认继承；`project.json` 的 `brand.enabled=false` 可关闭。
+
+```yaml
+name: 我的频道
+logo: brand/logo.svg
+intro: { enabled: true, durationS: 2.5, tagline: 每周一个新问题 }
+outro: { enabled: true, durationS: 3.0, tagline: 关注我，下期见 }
+watermark: { enabled: true, position: top-right, widthPct: 12, opacity: 0.85, marginPct: 4 }
+```
+
+- **片头/片尾**：作为 `brand` 组件注入时间轴首尾，不依赖 LLM；`build` 时给 TTS 加前导/尾随静音（`--lead` / `--tail`），台词时间戳整体后移，字幕随之对齐。
+- **水印**：内容场景右上角叠加 logo（可配位置、宽度百分比、透明度、边距）；片头/片尾不叠加。
+- **logo**：支持 SVG / PNG，路径相对仓库根目录；构建时复制到 `compositions/assets/`，渲染期无外链。
+- 品牌配置与 logo 参与构建哈希，改动会触发重渲；品牌场景按内容哈希缓存。
+
 ---
 
 ## 10. 文件协议
@@ -778,6 +795,8 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **第二套 kit**：选 `warm-paper-desk`（暖色纸面），与暗色科技形成明显区分；已实测 `m2-warm` 全链路。
 - ✅ **第三套 kit**：`lineart-whiteboard`（手绘线稿）已实现并出片；三种视觉方向（暗色 / 暖色 / 手绘）互补。
 - ✅ **第四套 kit**：`blackgold-glow`（暗金商业）已实现并出片；四套覆盖暗色科技、暖色纸面、手绘、暗金商业。
+- ✅ **画幅**：四套 kit 均支持 16:9 / 9:16 / 1:1；竖屏与方形下卡片纵向堆叠、字号与安全区按 profile 调整。
+- ✅ **品牌素材**：`brand/brand.yaml` 提供片头、片尾与 logo 水印，所有项目默认继承。
 
 ### 待确认
 

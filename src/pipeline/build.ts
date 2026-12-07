@@ -9,10 +9,19 @@ import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, prob
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
 import { computeTimings } from './timings.js';
+import { loadBrand, brandLogoPath, type Brand } from '../brand/config.js';
+import {
+  injectBrandScenes,
+  brandSceneHtml,
+  watermarkHtml,
+  BRAND_CSS,
+  type BrandRender,
+} from './brand.js';
 import { loadLlmConfig } from '../llm/config.js';
 
 export interface Project {
   aspectRatio?: string;
+  brand?: { enabled?: boolean };
   schemaVersion: number;
   slug: string;
   state: string;
@@ -169,11 +178,19 @@ export function buildHtml(
   audio: AudioMeta,
   timings: { scene: StoryboardScene; start: number; duration: number }[],
   componentTexts: Record<string, string>,
+  brand?: BrandRender | null,
 ): string {
   const aspect = project.aspectRatio ?? '16:9';
   const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
   const scenesHtml = timings
     .map((t) => {
+      if (t.scene.component === 'brand') {
+        return [
+          `<section id="scene-${t.scene.id}" class="scene clip" data-scene="${t.scene.id}" data-start="${t.start.toFixed(3)}" data-duration="${t.duration.toFixed(3)}" data-track-index="0">`,
+          brandSceneHtml(t.scene, brand ?? null),
+          '</section>',
+        ].join('\n');
+      }
       const tpl = componentTexts[`${t.scene.component}.html`];
       if (!tpl) throw new Error(`component template missing: ${t.scene.component}.html`);
       return [
@@ -232,6 +249,7 @@ ${scenesHtml}
     <div class="caption-layer">
 ${captionsHtml}
     </div>
+    ${watermarkHtml(brand ?? null)}
   </div>
   <script>
     window.__timelines = window.__timelines || {};
@@ -274,11 +292,15 @@ export function buildSceneHtml(
   audio: AudioMeta,
   timing: Timing,
   componentTexts: Record<string, string>,
+  brand?: BrandRender | null,
 ): string {
   const aspect = project.aspectRatio ?? '16:9';
   const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
-  const tpl = componentTexts[`${timing.scene.component}.html`];
-  if (!tpl) throw new Error(`component template missing: ${timing.scene.component}.html`);
+  const isBrandScene = timing.scene.component === 'brand';
+  const tpl = isBrandScene ? null : componentTexts[`${timing.scene.component}.html`];
+  if (!isBrandScene && !tpl) {
+    throw new Error(`component template missing: ${timing.scene.component}.html`);
+  }
   const rel = (s: number): number => Math.max(0, s - timing.start);
   const sceneLines = project.audio.voiceover
     ? audio.lines.filter((l) => timing.scene.lineIds.includes(l.id))
@@ -317,11 +339,12 @@ export function buildSceneHtml(
     <div class="vignette"></div>
     <section id="scene-${timing.scene.id}" class="scene clip" data-scene="${timing.scene.id}" data-start="0" data-duration="${timing.duration.toFixed(3)}" data-track-index="0">
       <div class="scene-glow"></div>
-${fill(tpl, varsFor(timing.scene))}
+${isBrandScene ? brandSceneHtml(timing.scene, brand ?? null) : fill(tpl!, varsFor(timing.scene))}
     </section>
     <div class="caption-layer">
 ${captionsHtml}
     </div>
+    ${isBrandScene ? '' : watermarkHtml(brand ?? null)}
   </div>
   <script>
     window.__timelines = window.__timelines || {};
@@ -349,6 +372,7 @@ async function renderSceneClips(
   kitRaw: string,
   quality: string,
   force: boolean,
+  brand: BrandRender | null,
 ): Promise<{ clips: string[]; rendered: number; reused: number }> {
   const clips: string[] = [];
   let rendered = 0;
@@ -358,7 +382,7 @@ async function renderSceneClips(
   await ensureDir(clipDir);
 
   for (const timing of timings) {
-    const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts);
+    const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts, brand);
     const key = sha256(
       [
         'm2.5',
@@ -428,18 +452,27 @@ export async function build(
   const project = await readJson<Project>(projectPath);
   const kit = await loadKit(project.kit.id);
 
+  const brandCfg = project.brand?.enabled === false ? null : await loadBrand();
+  const logoAbs = brandCfg ? await brandLogoPath(brandCfg) : null;
+  const logoRel = logoAbs ? `assets/logo${path.extname(logoAbs)}` : null;
+  const brandRender: BrandRender | null = brandCfg ? { brand: brandCfg, logoRel } : null;
+
   const storyboardRaw = await readText(path.join(pdir, 'storyboard.json'));
   const storyboard = JSON.parse(storyboardRaw) as { schemaVersion: number; scenes: StoryboardScene[] };
   const scriptRaw = await readText(path.join(pdir, 'script.json'));
+  const allScenes = injectBrandScenes(storyboard.scenes, brandCfg);
+
+  const lead = brandCfg?.intro.enabled ? brandCfg.intro.durationS : 0;
+  const tail = brandCfg?.outro.enabled ? brandCfg.outro.durationS : 0;
 
   const metaPath = path.join(pdir, 'audio', 'audio_meta.json');
   if (opts.force || !(await exists(metaPath))) {
-    await ensureAudio(pdir, project.fps, project.audio.bpm ?? 90);
+    await ensureAudio(pdir, project.fps, project.audio.bpm ?? 90, lead, tail);
   }
   const audioRaw = await readText(metaPath);
   const audio = JSON.parse(audioRaw) as AudioMeta;
 
-  const timings = computeTimings(storyboard.scenes, audio);
+  const timings = computeTimings(allScenes, audio);
 
   const compSrcDir = path.join(kit.dir, 'components');
   const cssRaw = await readText(path.join(compSrcDir, 'components.css'));
@@ -447,12 +480,16 @@ export async function build(
   const componentTexts: Record<string, string> = {};
   for (const f of componentFiles) componentTexts[f] = await readText(path.join(compSrcDir, f));
 
-  const css = tokensToCss(kit.tokens) + '\n\n' + cssRaw;
-  const html = buildHtml(project, audio, timings, componentTexts);
+  const css = tokensToCss(kit.tokens) + '\n\n' + cssRaw + '\n' + BRAND_CSS;
+  const html = buildHtml(project, audio, timings, componentTexts, brandRender);
 
   const compDir = path.join(pdir, 'compositions');
   await ensureDir(path.join(compDir, 'vendor'));
   await fs.copyFile(GSAP_SRC, path.join(compDir, 'vendor', 'gsap.min.js'));
+  if (logoAbs && logoRel) {
+    await ensureDir(path.dirname(path.join(compDir, logoRel)));
+    await fs.copyFile(logoAbs, path.join(compDir, logoRel));
+  }
   await writeText(path.join(compDir, 'kit.css'), css);
   await writeText(path.join(compDir, 'index.html'), html);
   await writeJson(path.join(compDir, 'hyperframes.json'), {
@@ -475,6 +512,7 @@ export async function build(
       scriptRaw,
       audioRaw,
       html,
+      JSON.stringify(brandCfg ?? null),
       String(project.fps),
     ].join('\u0000'),
   );
@@ -531,6 +569,7 @@ export async function build(
     kit.tokensRaw,
     opts.quality ?? 'looks',
     Boolean(opts.force),
+    brandRender,
   );
   const expected = timings.reduce((s, t) => s + t.duration, 0);
   await concatClips(scenes.clips, rawVideo, expected, project.fps);
@@ -564,6 +603,11 @@ export async function build(
     cacheHit: false,
     llmCalls: 0,
     bgm: bgmSource,
+    brand: {
+      intro: Boolean(brandCfg?.intro.enabled),
+      outro: Boolean(brandCfg?.outro.enabled),
+      watermark: Boolean(brandCfg?.watermark.enabled && logoRel),
+    },
     scenes: { rendered: scenes.rendered, reused: scenes.reused },
   });
 

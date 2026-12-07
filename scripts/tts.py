@@ -54,6 +54,8 @@ def main() -> int:
     ap.add_argument("--project", required=True)
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--bpm", type=float, default=90.0)
+    ap.add_argument("--lead", type=float, default=0.0, help="leading silence for intro")
+    ap.add_argument("--tail", type=float, default=0.0, help="trailing silence for outro")
     args = ap.parse_args()
 
     pdir = Path(args.project).resolve()
@@ -71,7 +73,7 @@ def main() -> int:
 
     lines_out: list[dict] = []
     clips: list[tuple[Path, float]] = []
-    cursor = 0.0
+    cursor = float(args.lead)
 
     for line in script["lines"]:
         lid = line["id"]
@@ -102,18 +104,20 @@ def main() -> int:
         cursor = end + pause
         print(f"[tts] {lid} {duration:.2f}s -> {end:.2f}s")
 
-    total = cursor + TAIL_S
+    tail = float(args.tail) if args.tail > 0 else TAIL_S
+    total = cursor + tail
 
     full = outdir / "voice_full.wav"
     with wave.open(str(full), "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(SR)
+        out.writeframes(b"\x00\x00" * int(round(float(args.lead) * SR)))
         for wav, pause in clips:
             with wave.open(str(wav), "rb") as w:
                 out.writeframes(w.readframes(w.getnframes()))
             out.writeframes(b"\x00\x00" * int(round(pause * SR)))
-        out.writeframes(b"\x00\x00" * int(round(TAIL_S * SR)))
+        out.writeframes(b"\x00\x00" * int(round(tail * SR)))
 
     def q(x: float) -> float:
         return round(x * fps) / fps

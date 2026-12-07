@@ -5,6 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
 import { loadKit, loadComponentAssets, type ComponentAssets, type LoadedKit } from '../kit/load.js';
 import { listKits, pickKit } from '../kit/select.js';
+import { loadBrand } from '../brand/config.js';
 import { loadLlmConfig } from '../llm/config.js';
 import type { LlmConfig } from '../llm/config.js';
 import { LlmClient } from '../llm/client.js';
@@ -235,9 +236,14 @@ async function rewriteBlockedLines(
   return { plan: { ...plan, lines }, changed };
 }
 
-function estimate(project: PlanProject, plan: PlanOutput): { audio: AudioMeta; timings: { scene: StoryboardScene; start: number; duration: number }[] } {
+function estimate(
+  project: PlanProject,
+  plan: PlanOutput,
+  lead = 0,
+  tail = 0,
+): { audio: AudioMeta; timings: { scene: StoryboardScene; start: number; duration: number }[] } {
   const fps = project.fps;
-  let cursor = 0;
+  let cursor = lead;
   const lines = plan.lines.map((l) => {
     const duration = Math.max(1.2, [...l.text].length / 4.5);
     const start = q(cursor, fps);
@@ -252,7 +258,7 @@ function estimate(project: PlanProject, plan: PlanOutput): { audio: AudioMeta; t
       words: [] as { w: string; s: number; e: number }[],
     };
   });
-  const durationS = q(cursor + 0.4, fps);
+  const durationS = q(cursor + Math.max(0.4, tail), fps);
   const audio: AudioMeta = {
     schemaVersion: 1,
     fps,
@@ -411,7 +417,10 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     );
   }
 
-  const { audio, timings } = estimate(project, plan);
+  const brandCfg = project.brand?.enabled === false ? null : await loadBrand();
+  const lead = brandCfg?.intro.enabled ? brandCfg.intro.durationS : 0;
+  const tail = brandCfg?.outro.enabled ? brandCfg.outro.durationS : 0;
+  const { audio, timings } = estimate(project, plan, lead, tail);
 
   await ensureDir(path.join(pdir, 'plan'));
   await writeJson(path.join(pdir, 'plan', 'PLAN.json'), { ...plan, estimatedDurationS: audio.durationS });
