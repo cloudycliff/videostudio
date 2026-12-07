@@ -12,6 +12,7 @@ export interface InitOptions {
   language?: string;
   bgmFile?: string;
   platform?: string;
+  factCheck?: boolean;
   force?: boolean;
 }
 
@@ -65,6 +66,7 @@ export async function initProject(opts: InitOptions): Promise<string> {
     aspectRatio,
     language,
     targetPlatform: opts.platform ?? 'generic',
+    factCheck: opts.factCheck === true,
     kit: { id: kitId, version: kitVersion },
     fps: 30,
     width,

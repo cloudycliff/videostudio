@@ -13,6 +13,7 @@ import type { ChatResult } from '../llm/client.js';
 import { loadPricing, costFor, formatUsd } from '../llm/pricing.js';
 import { appendUsage, type UsageEntry } from '../llm/usage.js';
 import { extractJson } from '../llm/json.js';
+import { extractClaims, claimsMarkdown, riskyClaims, type Claims } from './claims.js';
 import { buildHtml, type AudioMeta, type Project, type StoryboardScene } from './build.js';
 import { scanPlan, type ComplianceReport } from '../compliance/scan.js';
 import { snapshotComposition } from './render.js';
@@ -22,6 +23,7 @@ interface PlanProject extends Project {
   aspectRatio?: string;
   language?: string;
   targetPlatform?: string;
+  factCheck?: boolean;
 }
 
 const PlanSchema = z.object({
@@ -417,6 +419,18 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     );
   }
 
+  let claims: Claims | null = null;
+  if (project.factCheck) {
+    try {
+      const extracted = await extractClaims(client, cfg.models.planner, plan.lines);
+      claims = extracted.claims;
+      await recordUsage(extracted.result, 'claims');
+      await writeJson(path.join(pdir, 'reports', 'claims.json'), claims);
+    } catch (err) {
+      console.warn(`[plan] 事实性断言提取失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   const brandCfg = project.brand?.enabled === false ? null : await loadBrand();
   const lead = brandCfg?.intro.enabled ? brandCfg.intro.durationS : 0;
   const tail = brandCfg?.outro.enabled ? brandCfg.outro.durationS : 0;
@@ -483,6 +497,16 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     '## 合规提示',
     findings || '- 无',
     '',
+    ...(claims
+      ? [
+          '## 事实性断言（请确认）',
+          '',
+          `共 ${claims.claims.length} 条，其中 ${riskyClaims(claims)} 条需要你确认依据。`,
+          '',
+          claimsMarkdown(claims),
+          '',
+        ]
+      : []),
     '## 定妆帧',
     keyframe ? '![keyframe](../boards/keyframe-01.png)' : `未生成：${keyframeError || '合规阻断'}`,
     '',
