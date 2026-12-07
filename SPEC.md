@@ -64,10 +64,10 @@
 ### 1.4 目标使用形态
 
 ```bash
-video brief demos/attention.brief.md --slug attn-45s   # 写 BRIEF.md
-video plan  attn-45s                                   # 提纲 + 台词 + 选 kit + 1 张定妆帧 + 合规自检
-video approve attn-45s                                 # 人工初审通过（绑定哈希）
-video run   attn-45s                                   # 无人值守跑到 deliverables/video.mp4
+video init attn-45s --topic "用 45 秒解释注意力机制" --duration 45   # 写 project.json / brief.md
+video plan  attn-45s                                                # 提纲 + 台词 + 选 kit + 定妆帧 + 合规自检
+video approve attn-45s                                              # 人工初审通过（绑定哈希）
+video run   attn-45s                                                # 无人值守跑到 deliverables/video.mp4
 ```
 
 ---
@@ -77,7 +77,7 @@ video run   attn-45s                                   # 无人值守跑到 deli
 ```text
 ┌───────────────────────────────────────────────────────────────────────────┐
 │ 入口层                                                                     │
-│   CLI (src/cli.ts)                 skills/video-director/SKILL.md         │
+│   CLI (src/cli.ts)                 .claude/skills/video-director/SKILL.md  │
 │   - 唯一状态机执行者                - 指导 LLM 在何时调用哪条命令          │
 │   - 校验状态迁移与审批哈希          - 不含业务逻辑                          │
 └───────────────────────────────────┬───────────────────────────────────────┘
@@ -608,7 +608,7 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 
 ### 9.3 Skill 的定位
 
-`skills/video-director/SKILL.md` 只做两件事：告诉 LLM 当前该跑哪条命令、如何把用户自然语言转成 BRIEF 字段。**状态迁移、文件写入、哈希校验全部由 CLI 完成**，Skill 不承担正确性。
+`.claude/skills/video-director/SKILL.md` 只做两件事：告诉 LLM 当前该跑哪条命令、如何把用户自然语言转成 BRIEF 字段。**状态迁移、文件写入、哈希校验全部由 CLI 完成**，Skill 不承担正确性。`skills/video-director/SKILL.md` 只是指向该文件的入口指针。
 
 ### 9.4 LLM 配置（M1）
 
@@ -789,9 +789,9 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 ### M4 · 宿主接入策略（已收敛）
 
-**结论：不做 dsh 插件，也不做 MCP server。** 宿主无关的 `skills/video-director/SKILL.md` + 本地预览已经覆盖实际需求，且不承担 Developer Preview 的 API 维护成本。
+**结论：不做 dsh 插件，也不做 MCP server。** 宿主无关的 `skills/video-director/SKILL.md`（指向 `.claude/skills/video-director/SKILL.md`）+ 本地预览已经覆盖实际需求，且不承担 Developer Preview 的 API 维护成本。
 
-- `skills/video-director/SKILL.md`：任何 agent 宿主（Claude Code / Cursor / dsh）都能按说明驱动 CLI；包含命令、退出码、规则与产物位置。
+- `.claude/skills/video-director/SKILL.md`：Claude Code 自动发现；任何其他 agent 宿主也按同一份说明驱动 CLI；包含命令、退出码、规则与产物位置。`skills/video-director/SKILL.md` 为入口指针，避免两份说明漂移。
 - `video open <slug> [--plan|--board|--video]`：浏览器打开计划卡（自动转 HTML）、对比板、定妆帧或成片；`--print` 只输出路径。
 - `video preview <slug>`：需要精修时进入 HyperFrames Studio。
 
@@ -829,7 +829,7 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 - ✅ **Studio 预览**：`video preview <slug> [--stop]` 后台打开/停止 HyperFrames Studio。
 - ✅ **输出分辨率**：1080p / 1440p / 4K；1440p 以 4K 渲染后 lanczos 降采样，3:4 仅支持 1080p。
 - ✅ **细节打磨**：矩阵单元格 76px、标签字号上调；长场景增加 glow 漂移；竖屏/3:4 留白收紧。
-- ✅ **宿主接入**：不做 dsh 插件/MCP；用宿主无关的 `skills/video-director/SKILL.md` + `video open` 覆盖入口与审阅需求。
+- ✅ **宿主接入**：不做 dsh 插件/MCP；Skill 以 `.claude/skills/video-director/SKILL.md` 为唯一来源（`skills/` 下为指针），配合 `video open` 覆盖入口与审阅需求。
 
 ### 待确认
 
