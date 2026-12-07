@@ -1,0 +1,21 @@
+id: bold-poster
+name: 极简标语风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [opinion, brand, manifesto]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [金句, 宣言, 观点, 品牌, 口号, 态度, 立场, 标语, 反常识, 认知, 态度]
+bestFor: 金句短片、品牌宣言、反常识观点、态度表达
+avoidFor: 教程、数据解释、儿童内容
+fonts: [Noto Sans SC, Microsoft YaHei]
+provenance:
+  origin: 自研（Phase 1 · 极简标语）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png
