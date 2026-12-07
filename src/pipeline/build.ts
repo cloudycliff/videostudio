@@ -5,7 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
-import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips } from './render.js';
+import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips, tagAigc } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
 import { computeTimings } from './timings.js';
@@ -17,10 +17,14 @@ import {
   BRAND_CSS,
   type BrandRender,
 } from './brand.js';
+import { aigcBadgeHtml, AIGC_CSS, AIGC_LABEL_TEXT } from './aigc.js';
+import { recordAssets, licenseTable, unverifiedAssets } from '../assets/manifest.js';
+import { checkDeliveredVideo, mergeCompliance } from '../compliance/deliver.js';
 import { loadLlmConfig } from '../llm/config.js';
 
 export interface Project {
   aspectRatio?: string;
+  aigcLabel?: boolean;
   brand?: { enabled?: boolean };
   schemaVersion: number;
   slug: string;
@@ -39,7 +43,9 @@ export interface Project {
     bgmVolume: number;
     bpm: number;
     bgmFile?: string;
+    bgmLicense?: string;
   };
+  targetPlatform?: string;
   approval: unknown;
 }
 
@@ -250,8 +256,8 @@ ${scenesHtml}
 ${captionsHtml}
     </div>
     ${watermarkHtml(brand ?? null)}
-  </div>
-  <script>
+    ${aigcBadgeHtml(project.aigcLabel !== false)}
+  </div>  <script>
     window.__timelines = window.__timelines || {};
     const tl = gsap.timeline({ paused: true });
     const enter = (sel, at) => {
@@ -279,6 +285,7 @@ export interface BuildResult {
   output: string;
   inputHash: string;
   durationS: number;
+  complianceBlocked?: boolean;
 }
 
 interface Timing {
@@ -345,6 +352,7 @@ ${isBrandScene ? brandSceneHtml(timing.scene, brand ?? null) : fill(tpl!, varsFo
 ${captionsHtml}
     </div>
     ${isBrandScene ? '' : watermarkHtml(brand ?? null)}
+    ${isBrandScene ? '' : aigcBadgeHtml(project.aigcLabel !== false)}
   </div>
   <script>
     window.__timelines = window.__timelines || {};
@@ -444,7 +452,7 @@ async function renderSceneClips(
 }
 export async function build(
   slug: string,
-  opts: { force?: boolean; quality?: string; visual?: boolean } = {},
+  opts: { force?: boolean; quality?: string; visual?: boolean; compliance?: boolean } = {},
 ): Promise<BuildResult> {
   const pdir = projectDir(slug);
   const projectPath = path.join(pdir, 'project.json');
@@ -480,7 +488,7 @@ export async function build(
   const componentTexts: Record<string, string> = {};
   for (const f of componentFiles) componentTexts[f] = await readText(path.join(compSrcDir, f));
 
-  const css = tokensToCss(kit.tokens) + '\n\n' + cssRaw + '\n' + BRAND_CSS;
+  const css = tokensToCss(kit.tokens) + '\n\n' + cssRaw + '\n' + BRAND_CSS + '\n' + AIGC_CSS;
   const html = buildHtml(project, audio, timings, componentTexts, brandRender);
 
   const compDir = path.join(pdir, 'compositions');
@@ -591,7 +599,112 @@ export async function build(
   await mixAudio(voicePath, bgmPath, mixPath, project.audio.bgmVolume ?? 0.32);
   await muxVideo(rawVideo, mixPath, outFile);
 
+  const aigcEnabled = project.aigcLabel !== false;
+  if (aigcEnabled) {
+    try {
+      await tagAigc(outFile, AIGC_LABEL_TEXT);
+    } catch (err) {
+      console.warn(`[build] AIGC 元数据写入失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   const videoDuration = await probeDuration(outFile);
+
+  const assetRecords: Array<{
+    id: string;
+    path: string;
+    kind: 'image' | 'audio' | 'voice';
+    origin: string;
+    license: string;
+  }> = [];
+  if (logoAbs) {
+    assetRecords.push({
+      id: 'brand-logo',
+      path: path.relative(pdir, path.join(compDir, logoRel!)).replace(/\\/g, '/'),
+      kind: 'image',
+      origin: `brand:${brandCfg?.logo ?? ''}`,
+      license: 'internal',
+    });
+  }
+  if (project.audio.bgmFile) {
+    assetRecords.push({
+      id: 'bgm',
+      path: project.audio.bgmFile,
+      kind: 'audio',
+      origin: 'user-provided',
+      license: project.audio.bgmLicense ?? 'user-provided',
+    });
+  } else {
+    assetRecords.push({
+      id: 'bgm',
+      path: 'audio/bgm.wav',
+      kind: 'audio',
+      origin: 'procedural',
+      license: 'internal',
+    });
+  }
+  assetRecords.push({
+    id: 'voice',
+    path: 'audio/voice_full.wav',
+    kind: 'voice',
+    origin: `tts:${audio.voice.provider}:${audio.voice.voice}`,
+    license: 'provider-terms',
+  });
+  const manifest = await recordAssets(pdir, assetRecords);
+
+  let complianceBlocked = false;
+  let deliverNote = '';
+  if (opts.compliance !== false) {
+    try {
+      const deliver = await checkDeliveredVideo({
+        projectDir: pdir,
+        video: outFile,
+        durationS: videoDuration,
+        cfg: await loadLlmConfig(),
+        platform: project.targetPlatform,
+      });
+      const merged = await mergeCompliance(pdir, deliver);
+      complianceBlocked = merged.verdict === 'block';
+      deliverNote = `frames=${deliver.frames} findings=${deliver.findings.length} hazards=${deliver.hazards.length}${
+        deliver.error ? ` error=${deliver.error}` : ''
+      }`;
+      console.log(`[compliance] 成片检查 ${merged.verdict} · ${deliverNote}`);
+      if (complianceBlocked) {
+        console.warn('[compliance] 成片存在阻断级问题，详见 reports/compliance-deliver.json');
+      }
+    } catch (err) {
+      deliverNote = `failed: ${err instanceof Error ? err.message : String(err)}`;
+      console.warn(`[compliance] 成片检查失败：${deliverNote}`);
+    }
+  }
+
+  const deliveryPath = path.join(pdir, 'deliverables', 'DELIVERY.md');
+  await writeText(
+    deliveryPath,
+    [
+      `# 交付说明 · ${project.slug}`,
+      '',
+      `- 成片：\`deliverables/video.mp4\``,
+      `- 时长：${videoDuration.toFixed(2)}s · ${project.fps}fps · ${project.width}×${project.height}`,
+      `- 画幅：${project.aspectRatio ?? '16:9'} · 风格：\`${project.kit.id}@${project.kit.version}\``,
+      `- 品牌：片头 ${brandCfg?.intro.enabled ? '开' : '关'} / 片尾 ${
+        brandCfg?.outro.enabled ? '开' : '关'
+      } / 水印 ${brandCfg?.watermark.enabled ? '开' : '关'}`,
+      `- AIGC 标识：${aigcEnabled ? `开启（画面角标 + 元数据「${AIGC_LABEL_TEXT}」）` : '关闭'}`,
+      `- 合规：${complianceBlocked ? '**存在阻断项**' : '通过（详见 reports/compliance.json）'}`,
+      deliverNote ? `- 成片检查：${deliverNote}` : '',
+      '',
+      '## 素材与许可',
+      '',
+      licenseTable(manifest),
+      '',
+      unverifiedAssets(manifest).length
+        ? `> ⚠️ 以下素材许可需人工确认：${unverifiedAssets(manifest).map((a) => a.id).join('、')}`
+        : '> 所有素材许可均已记录。',
+      '',
+    ].join('\n'),
+  );
+
   await writeJson(reportPath, {
     schemaVersion: 1,
     inputHash,
@@ -609,7 +722,18 @@ export async function build(
       watermark: Boolean(brandCfg?.watermark.enabled && logoRel),
     },
     scenes: { rendered: scenes.rendered, reused: scenes.reused },
+    aigc: aigcEnabled,
+    compliance: {
+      blocked: complianceBlocked,
+      frameCheck: deliverNote || null,
+    },
   });
 
-  return { cacheHit: false, output: outFile, inputHash, durationS: videoDuration };
+  return {
+    cacheHit: false,
+    output: outFile,
+    inputHash,
+    durationS: videoDuration,
+    complianceBlocked,
+  };
 }

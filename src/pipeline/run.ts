@@ -12,7 +12,7 @@ interface RunProject {
 
 export async function runProject(
   slug: string,
-  opts: { visual?: boolean; quality?: string } = {},
+  opts: { visual?: boolean; quality?: string; compliance?: boolean } = {},
 ): Promise<number> {
   const pdir = projectDir(slug);
   const file = path.join(pdir, 'project.json');
@@ -40,7 +40,17 @@ export async function runProject(
     return 6;
   }
 
-  await build(slug, { visual: opts.visual, quality: opts.quality });
+  const result = await build(slug, {
+    visual: opts.visual,
+    quality: opts.quality,
+    compliance: opts.compliance,
+  });
+  if (result.complianceBlocked) {
+    project.state = 'BLOCKED';
+    await writeJson(file, project);
+    console.error('[run] 成片合规检查存在阻断项，详见 reports/compliance-deliver.json');
+    return 4;
+  }
   project.state = 'DELIVERED';
   await writeJson(file, project);
   return 0;

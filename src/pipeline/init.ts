@@ -79,6 +79,8 @@ export async function initProject(opts: InitOptions): Promise<string> {
       bpm: 90,
       bgmFile: opts.bgmFile ? path.resolve(opts.bgmFile) : undefined,
     },
+    aigcLabel: true,
+    brand: { enabled: true },
     approval: null,
   };
 

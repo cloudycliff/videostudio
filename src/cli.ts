@@ -35,11 +35,11 @@ const USAGE = `
   init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9] [--style kit-id] [--bgm file] [--platform douyin|xiaohongshu|bilibili]
   plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
-  run <slug>                从批准状态跑到成片（无人值守）[--no-visual]
+  run <slug>                从批准状态跑到成片（无人值守）[--no-visual] [--no-compliance]
   kit lint <kit-id>         校验一套风格 kit（裸色值、字号字面量、非确定性调用）
   kit show <kit-id>         打印 kit 元数据
   build <slug> [--force]    端到端构建：TTS → 字幕 → 合成 → 渲染 → 混音 → MP4
-                [--quality draft|looks|delivery] [--no-visual]
+                [--quality draft|looks|delivery] [--no-visual] [--no-compliance]
   status <slug>             查看项目状态与产物
   qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
   explore <slug> [--kits a,b,c]  同一场景多 kit 定妆对比板（boards/explore.*）
@@ -73,6 +73,7 @@ async function main(): Promise<number> {
       kits: { type: 'string' },
       platform: { type: 'string' },
       'no-visual': { type: 'boolean', default: false },
+      'no-compliance': { type: 'boolean', default: false },
       visual: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -166,6 +167,7 @@ async function main(): Promise<number> {
     if (!sub) throw new Error('usage: video run <slug>');
     return await runProject(sub, {
       visual: !values['no-visual'],
+      compliance: !values['no-compliance'],
       quality: values.quality,
     });
   }
@@ -350,13 +352,14 @@ async function main(): Promise<number> {
       force: values.force,
       quality: values.quality,
       visual: !values['no-visual'],
+      compliance: !values['no-compliance'],
     });
     console.log(
       res.cacheHit
         ? `[build] cached · ${res.durationS.toFixed(2)}s · ${res.output}`
         : `[build] done · ${res.durationS.toFixed(2)}s · ${res.output}`,
     );
-    return 0;
+    return res.complianceBlocked ? 4 : 0;
   }
 
   if (cmd === 'status') {

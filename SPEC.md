@@ -416,14 +416,27 @@ rules:
 
 交付时随 `DELIVERY.md` 输出许可清单。合规报告只对清单内资产负责。
 
+实现：`src/assets/manifest.ts`；构建时自动登记品牌 logo、BGM（程序化或用户文件）、TTS 音色；`video build` 结束写 `deliverables/DELIVERY.md`，列出许可表并对 `unknown` / `user-provided` 资产提示人工确认。
+
 ### 6.5 AIGC 标识
 
-`BRIEF.aigc_label`：`true | false`（默认 `true`）。开启时：
+`project.json` 的 `aigcLabel`：`true | false`（默认 `true`）。开启时：
 
-- 角标 `AI生成`（位置取 `caption` 的安全区右下）；
-- 写入文件元数据（mp4 `comment` 字段）。
+- 内容场景左上角角标 `AI 生成`（避开右上角水印与底部字幕）；片头片尾不加；
+- 写入文件元数据（mp4 `title` / `comment` 字段）。
 
-### 6.6 事实性（可选，非阻断）
+### 6.6 成片阶段检查（L2.5）
+
+`build` 在混音封装后、交付前抽样检查成片：
+
+- 每片默认抽 4 帧（可配 1~8），用视觉模型逐帧抄录画面文字并识别地图 / 商标 / 肖像；
+- 抄录文字套用当前平台规则包（与剧本同一套词表），来源标记为 `frame-*`；
+- 地图判定为 `block`，商标/肖像为 `warn`；
+- 结果写 `reports/compliance-deliver.json`，并合并进 `reports/compliance.json` 的 verdict；
+- 阻断时 `run` 返回退出码 4、项目状态置 `BLOCKED`；`--no-compliance` 可跳过；
+- 未配置 LLM 时记录跳过原因，不阻断。
+
+### 6.7 事实性（可选，非阻断）
 
 `plan` 阶段额外输出 `claims[]`：每个数字/因果/结论断言与其依据（或标记 `unsourced`）。在审批卡中以"需你确认"列表呈现。**不参与自动判定**，只帮助人在初审时快速发现方向性错误。科普题材建议开启。
 
@@ -741,7 +754,7 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 
 **内容**：提纲/台词自动生成、kit 选择、定妆帧、`plan/approve/run` 三命令、合规规则包与自动改写、素材溯源。
 
-**状态**：核心链路已实现（`init / plan / approve / run`、合规扫描与阻断、审批哈希绑定）。合规自动改写与素材溯源待补。
+**状态**：核心链路已实现（`init / plan / approve / run`、合规扫描/自动改写、审批哈希绑定、素材溯源、成片阶段检查、AIGC 标识）。
 
 **DoD**
 - 给定 5 个新主题，`brief → plan` 全部产出可用审批卡，单次 ≤ 3 分钟；
@@ -797,6 +810,9 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **第四套 kit**：`blackgold-glow`（暗金商业）已实现并出片；四套覆盖暗色科技、暖色纸面、手绘、暗金商业。
 - ✅ **画幅**：四套 kit 均支持 16:9 / 9:16 / 1:1；竖屏与方形下卡片纵向堆叠、字号与安全区按 profile 调整。
 - ✅ **品牌素材**：`brand/brand.yaml` 提供片头、片尾与 logo 水印，所有项目默认继承。
+- ✅ **成片阶段合规**：混音后抽样 4 帧做文字抄录与地图/商标/肖像识别，结果并入合规结论；地图阻断、其余警告。
+- ✅ **素材溯源**：构建时自动登记 logo / BGM / TTS 音色，`DELIVERY.md` 附许可表并提示待确认项。
+- ✅ **AIGC 标识**：默认开启；左上角角标 + mp4 `title`/`comment` 元数据。
 
 ### 待确认
 

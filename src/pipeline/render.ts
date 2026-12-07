@@ -184,3 +184,16 @@ export async function muxVideo(videoFile: string, audioFile: string, outFile: st
     outFile,
   ]);
 }
+
+export async function tagAigc(file: string, label: string): Promise<void> {
+  const tmp = file.replace(/\.mp4$/i, '.tagged.mp4');
+  await runOrThrow('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-i', file,
+    '-c', 'copy',
+    '-metadata', `comment=${label}`,
+    '-metadata', `title=${label}`,
+    tmp,
+  ]);
+  await fs.rename(tmp, file);
+}
