@@ -6,8 +6,8 @@
 
 html,
 body {
-  width: 1920px;
-  height: 1080px;
+  width: var(--canvas-w, 1920px);
+  height: var(--canvas-h, 1080px);
   overflow: hidden;
   background: var(--color-bg);
 }
@@ -20,8 +20,8 @@ body {
 
 #root {
   position: relative;
-  width: 1920px;
-  height: 1080px;
+  width: var(--canvas-w, 1920px);
+  height: var(--canvas-h, 1080px);
   overflow: hidden;
 }
 
@@ -44,7 +44,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: var(--space-96) var(--space-128) calc(var(--space-128) + var(--space-64));
+  padding: var(--pad-top, 96px) var(--pad-x, 128px) var(--pad-bottom, 160px);
 }
 
 .scene-glow {
@@ -59,7 +59,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-28);
-  max-width: 1440px;
+  max-width: 100%;
 }
 
 .eyebrow {
@@ -91,7 +91,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-28);
-  max-width: 1340px;
+  max-width: 100%;
 }
 
 .heading {
@@ -257,7 +257,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   bottom: var(--caption-bottom);
-  max-width: 1280px;
+  max-width: var(--caption-max-w, 1280px);
   padding: var(--space-16) var(--space-28);
   background: var(--color-panel);
   border-left: var(--space-4) solid var(--color-accent);
@@ -267,4 +267,31 @@ body {
   color: var(--color-text);
   box-shadow: var(--shadow-card);
   white-space: normal;
+}
+
+/* ---------- portrait / square layout ---------- */
+[data-aspect="9:16"] .cards,
+[data-aspect="1:1"] .cards {
+  flex-direction: column;
+}
+
+[data-aspect="9:16"] .card,
+[data-aspect="1:1"] .card {
+  flex: none;
+}
+
+[data-aspect="9:16"] .matrix-table,
+[data-aspect="1:1"] .matrix-table {
+  justify-content: start;
+}
+
+[data-aspect="9:16"] .matrix,
+[data-aspect="1:1"] .matrix {
+  grid-template-columns: repeat(var(--matrix-n), 56px);
+}
+
+[data-aspect="9:16"] .cell,
+[data-aspect="1:1"] .cell {
+  width: 56px;
+  height: 56px;
 }

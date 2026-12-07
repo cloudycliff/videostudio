@@ -134,8 +134,19 @@ catalog/kits/<kit-id>/
   "version": "1.2.0",
   "engine": "hyperframes",
   "canvas": {
-    "aspectRatios": ["16:9", "9:16", "3:4"],
-    "safeAreaPct": { "top": 6, "bottom": 12, "left": 6, "right": 6 }
+    "aspectRatios": ["16:9", "9:16", "1:1"],
+    "safeAreaPct": { "top": 6, "bottom": 12, "left": 6, "right": 6 },
+    "profiles": {
+      "16:9": { "width": 1920, "height": 1080, "padX": 128, "padTop": 96, "padBottom": 160,
+                "captionMaxWidth": 1280, "safeAreaPct": { "top": 7, "bottom": 14, "left": 7, "right": 7 },
+                "typeScale": { "h1": 1, "body": 1 } },
+      "9:16": { "width": 1080, "height": 1920, "padX": 70, "padTop": 250, "padBottom": 250,
+                "captionMaxWidth": 900, "safeAreaPct": { "top": 9, "bottom": 22, "left": 7, "right": 7 },
+                "typeScale": { "h1": 0.8, "h2": 0.82, "h3": 0.88, "body": 1, "caption": 1 } },
+      "1:1":  { "width": 1080, "height": 1080, "padX": 76, "padTop": 120, "padBottom": 120,
+                "captionMaxWidth": 920, "safeAreaPct": { "top": 8, "bottom": 19, "left": 7, "right": 7 },
+                "typeScale": { "h1": 0.78, "body": 1 } }
+    }
   },
   "color": {
     "bg": "#0B0B0C", "surface": "#141416", "surfaceAlt": "#1C1C1F",
@@ -206,7 +217,7 @@ preview: preview/frame-01.png
 ### 3.5 风格的候选与选择
 
 - 当前已实现 **4 套**：`tech-editorial-dark`（暗色科技编辑）、`warm-paper-desk`（暖色纸面讲解）、`lineart-whiteboard`（手绘线稿）、`blackgold-glow`（暗金商业）。覆盖暗色 / 暖色 / 手绘 / 暗金四种视觉方向；后续见 §3.7。
-- 选择在 `plan` 阶段完成，输出**一个** kit 与理由：显式指定优先；`--style auto` 时按 `kit.yaml` 的 `keywords`、画幅、语言、音频模式确定性打分取 Top 1（实现见 `src/kit/select.ts`）。
+- 选择在 `plan` 阶段完成，输出**一个** kit 与理由：显式指定优先；`--style auto` 时按 `kit.yaml` 的 `keywords`、画幅、语言、音频模式确定性打分取 Top 1（实现见 `src/kit/select.ts`）。没有任何 kit 支持指定画幅时直接报错，不回退到其他画幅。
 - 多风格对比（原 Bake-off）已实现为可选命令 `video explore <slug> --kits a,b,c`：同一场景每套各出 1 帧，生成 `boards/explore.{png,html,json}`，供人调试用，**不进入默认流水线**。
 
 ### 3.7 风格库路线图（Curated Seed Pack）
@@ -651,7 +662,7 @@ projects/<slug>/
 | 字段 | 取值 | 默认 |
 |---|---|---|
 | `topic` / `source_material` | 文本，或本地文件/粘贴正文 | 必填 |
-| `aspect_ratio` | `16:9` / `9:16` / `3:4` / `1:1` | `16:9` |
+| `aspect_ratio` | `16:9` / `9:16` / `1:1` / `3:4` | `16:9` |
 | `target_duration_s` | 整数 | `45` |
 | `fps` | `24/30/60` | `30` |
 | `language` | `zh` / `en` | `zh` |

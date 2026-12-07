@@ -33,12 +33,25 @@ export async function initProject(opts: InitOptions): Promise<string> {
   }
 
   const aspectRatio = opts.aspectRatio ?? '16:9';
-  const [width, height] = DIMS[aspectRatio] ?? DIMS['16:9'];
+  if (!DIMS[aspectRatio]) {
+    throw new Error(`不支持的画幅：${aspectRatio}（可选：${Object.keys(DIMS).join(' / ')}）`);
+  }
+  let [width, height] = DIMS[aspectRatio];
   const kitId = opts.styleHint ?? 'auto';
   let kitVersion = '0';
   if (kitId !== 'auto') {
     const kit = await loadKit(kitId);
     kitVersion = kit.meta.version;
+    if (!kit.meta.aspectRatios.includes(aspectRatio)) {
+      throw new Error(
+        `kit ${kitId} 不支持 ${aspectRatio}（支持：${kit.meta.aspectRatios.join(', ')}）`,
+      );
+    }
+    const profile = kit.tokens.canvas.profiles?.[aspectRatio];
+    if (profile) {
+      width = profile.width;
+      height = profile.height;
+    }
   }
   const language = opts.language ?? 'zh';
   const durationS = opts.durationS ?? 45;

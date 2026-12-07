@@ -23,6 +23,17 @@ export interface KitMeta {
   preview?: string;
 }
 
+export interface CanvasProfile {
+  width: number;
+  height: number;
+  padX: number;
+  padTop: number;
+  padBottom: number;
+  captionMaxWidth: number;
+  safeAreaPct: { top: number; bottom: number; left: number; right: number };
+  typeScale?: Record<string, number>;
+}
+
 export interface Tokens {
   schemaVersion: number;
   kitId: string;
@@ -31,6 +42,7 @@ export interface Tokens {
   canvas: {
     aspectRatios: string[];
     safeAreaPct: { top: number; bottom: number; left: number; right: number };
+    profiles?: Record<string, CanvasProfile>;
   };
   color: Record<string, string>;
   type: {
@@ -123,6 +135,29 @@ export function tokensToCss(t: Tokens): string {
   lines.push(`  --caption-bottom: ${t.caption.safeBottomPct}%;`);
   lines.push(`  --caption-max-lines: ${t.caption.maxLines};`);
   lines.push('}');
+
+  const profiles = t.canvas.profiles ?? {};
+  for (const [aspect, p] of Object.entries(profiles)) {
+    lines.push('');
+    lines.push(`/* canvas profile ${aspect} */`);
+    lines.push(`[data-aspect="${aspect}"] {`);
+    lines.push(`  --canvas-w: ${p.width}px;`);
+    lines.push(`  --canvas-h: ${p.height}px;`);
+    lines.push(`  --pad-x: ${p.padX}px;`);
+    lines.push(`  --pad-top: ${p.padTop}px;`);
+    lines.push(`  --pad-bottom: ${p.padBottom}px;`);
+    lines.push(`  --caption-max-w: ${p.captionMaxWidth}px;`);
+    lines.push(`  --safe-top: ${p.safeAreaPct.top}%;`);
+    lines.push(`  --safe-bottom: ${p.safeAreaPct.bottom}%;`);
+    lines.push(`  --safe-left: ${p.safeAreaPct.left}%;`);
+    lines.push(`  --safe-right: ${p.safeAreaPct.right}%;`);
+    for (const [k, v] of Object.entries(p.typeScale ?? {})) {
+      const base = t.type.scalePx[k];
+      if (base) lines.push(`  --fs-${camel(k)}: ${Math.round(base * v)}px;`);
+    }
+    lines.push('}');
+  }
+
   return lines.join('\n');
 }
 

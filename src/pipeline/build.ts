@@ -12,6 +12,7 @@ import { computeTimings } from './timings.js';
 import { loadLlmConfig } from '../llm/config.js';
 
 export interface Project {
+  aspectRatio?: string;
   schemaVersion: number;
   slug: string;
   state: string;
@@ -169,6 +170,8 @@ export function buildHtml(
   timings: { scene: StoryboardScene; start: number; duration: number }[],
   componentTexts: Record<string, string>,
 ): string {
+  const aspect = project.aspectRatio ?? '16:9';
+  const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
   const scenesHtml = timings
     .map((t) => {
       const tpl = componentTexts[`${t.scene.component}.html`];
@@ -208,7 +211,7 @@ export function buildHtml(
     : '';
 
   return `<!doctype html>
-<html lang="zh" data-resolution="landscape">
+<html lang="zh" data-aspect="${aspect}" data-resolution="${resolution}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${project.width}, height=${project.height}" />
@@ -272,6 +275,8 @@ export function buildSceneHtml(
   timing: Timing,
   componentTexts: Record<string, string>,
 ): string {
+  const aspect = project.aspectRatio ?? '16:9';
+  const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
   const tpl = componentTexts[`${timing.scene.component}.html`];
   if (!tpl) throw new Error(`component template missing: ${timing.scene.component}.html`);
   const rel = (s: number): number => Math.max(0, s - timing.start);
@@ -293,7 +298,7 @@ export function buildSceneHtml(
     .join('\n');
 
   return `<!doctype html>
-<html lang="zh" data-resolution="landscape">
+<html lang="zh" data-aspect="${aspect}" data-resolution="${resolution}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=${project.width}, height=${project.height}" />

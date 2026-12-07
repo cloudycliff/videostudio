@@ -58,8 +58,15 @@ export function pickKit(kits: LoadedKit[], opts: SelectOptions): KitPick {
     }
     return true;
   });
-  const candidates = pool.length ? pool : kits;
-  if (!candidates.length) throw new Error('no kits available');
+  if (!pool.length) {
+    const detail = kits
+      .map((k) => `${k.meta.id}[${k.meta.aspectRatios.join('/')}]`)
+      .join(', ');
+    throw new Error(
+      `没有 kit 支持 ${opts.aspectRatio ?? '该画幅'}（现有：${detail}）`,
+    );
+  }
+  const candidates = pool;
 
   const text = `${opts.topic}\n${opts.brief}`;
   const scored = candidates
