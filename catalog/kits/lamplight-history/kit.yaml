@@ -1,0 +1,21 @@
+id: lamplight-history
+name: 暖夜灯火历史风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [history, humanities, culture]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [历史, 朝代, 制度, 文明, 战争, 人物, 年代, 演变, 古代, 变法, 帝国, 王朝, 起源]
+bestFor: 历史推演、制度演变、人文叙事、文明起源
+avoidFor: 科技产品发布、儿童绘本、强商业促销
+fonts: [Noto Serif SC, Microsoft YaHei]
+provenance:
+  origin: 自研（Phase 1 · 暖夜历史）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png
