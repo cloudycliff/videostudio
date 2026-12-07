@@ -231,7 +231,7 @@ preview: preview/frame-01.png
 | 3 | `blackgold-glow` | 近黑 + 暖金、粒子与电影字幕 | 商业 / 博弈 / 观点 | hyperframes | ✅ 已完成 0.1.0 |
 | 4 | `lamplight-history` | 暖夜灯火、卷轴与历史推演 | 历史 / 人文 / 制度 | hyperframes | ⏳ 下一套（优先） |
 | 5 | `lineart-whiteboard` | 手绘线稿、轻松高节奏 | 泛科普 / 历史速览 | hyperframes | ✅ 已完成 0.1.0 |
-| 6 | `anatomy-isometric` | 等距剖面、零件爆炸图 | 机械 / 硬件原理 | hyperframes（anatomy） | ⏳ 待做 |
+| 6 | `anatomy-isometric` | 等距剖面、零件爆炸图 | 机械 / 硬件原理 | hyperframes（纯 SVG 等距） | ✅ 已完成 0.1.0 |
 | 7 | `inkworks-blueprint-3d` | 3D 工程制图线稿 | 3D 机械 / 精密装置 | inkworks | ⏸ 已降级（旁路引擎） |
 | 8 | `papermorph-story` | 纸偶剧场 / 公版图纪录 | 绘本 / 课程 / 竖屏 | papermorph | ⏸ 已降级（旁路引擎） |
 
@@ -832,6 +832,11 @@ v0.2 的 4 类 Source Registry 简化为：**kit 的来源只有两种**——�
 - ✅ **输出分辨率**：1080p / 1440p / 4K；1440p 以 4K 渲染后 lanczos 降采样，3:4 仅支持 1080p。
 - ✅ **细节打磨**：矩阵单元格 76px、标签字号上调；长场景增加 glow 漂移；竖屏/3:4 留白收紧。
 - ✅ **宿主接入**：不做 dsh 插件/MCP；Skill 以 `.claude/skills/video-director/SKILL.md` 为唯一来源（`skills/` 下为指针），配合 `video open` 覆盖入口与审阅需求。
+- ✅ **等距组件不做 3D 引擎**：`anatomy-isometric` 的 `part` 组件由 `src/pipeline/iso.ts` 用固定 2:1 等距矩阵把「footprint 轮廓 + 高度」挤出为三面平涂实体，纯 SVG，不引入 Three.js/Babylon，渲染期零网络。由此带来的取舍写死在契约里：
+  - **剖切是屏幕空间的视觉切面**（半平面裁剪 + 沿切面打剖面线，按零件自身轮廓裁剪），不是实体布尔运算；需要真实内部结构时用 `exploded` 而不是 `cutaway`。
+  - **引线不交叉靠结构保证**：标签按锚点高度排序后落进左右两列固定槽位，两个有序点集之间连直线不会交叉；因此标签坐标不接受外部传入。
+  - **零件数上限 8**（STYLE.md 建议 3~6）：超出部分直接截断，不报错，避免等距图失控。
+  - 标签字号走独立 token `--fs-iso`（`type.scalePx.iso`），与 `--fs-micro` 分开，保证竖屏下仍高于可读下限。
 
 ### 待确认
 

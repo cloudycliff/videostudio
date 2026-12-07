@@ -30,6 +30,7 @@
 | D11 | `step-flow` | 步骤流程风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / steps |
 | D12 | `ink-wash` | 国风水墨风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix |
 | D13 | `quote-interview` | 引用访谈风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / quote |
+| D14 | `anatomy-isometric` | 浅色等距剖面机械风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / part / callout / matrix |
 
 ## 模式 A · 换皮型（半天/套）
 
@@ -67,14 +68,14 @@
 
 | # | 建议 id | 名称 | 依赖 | 说明 | 状态 |
 |---|---|---|---|---|---|
-| C1 | `anatomy-isometric` | 等距剖面风 | HyperFrames + SVG 等距组件 | 浅色剖面、零件爆炸图、参数读数 | ⏳ 待做 |
+| C1 | `anatomy-isometric` | 等距剖面风 | HyperFrames + SVG 等距组件 | 浅色剖面、零件爆炸图、参数读数 | ✅ |
 | C2 | `inkworks-blueprint-3d` | 3D 工程制图风 | inkworks 旁路引擎 | Three.js 场景 + 60fps 录屏 | ⏸ 降级 |
 | C3 | `papermorph-story` | 纸偶绘本风 | papermorph 旁路引擎 | 纸偶剧场 / 公版图纪录 | ⏸ 降级 |
 
 ## 进度统计
 
-- 已完成：13（D1–D13）
-- 已排期：1（C1）
+- 已完成：14（D1–D14）
+- 已排期：0
 - 候选：6（A1、A3、A4、A5、A8、B5）
 - 暂停：2（C2、C3）
 

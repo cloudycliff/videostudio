@@ -1,0 +1,56 @@
+{
+  "title": {
+    "description": "开场或收尾的大字标题",
+    "props": {
+      "kicker": "string, 英文大写眉题, <= 24 chars",
+      "title": "string, 中文标题, <= 28 chars, 可用 \\n 分两行, 每行 <= 12 字"
+    }
+  },
+  "bullets": {
+    "description": "2~3 条并列要点",
+    "props": {
+      "heading": "string, 小标题, <= 12 chars",
+      "items": "string[], 2~3 项, 每项 <= 22 字"
+    }
+  },
+  "cards": {
+    "description": "2~3 个概念卡片",
+    "props": {
+      "cards": "{tag: string<=4, title: string<=6, desc: string<=24}[], 2~3 个"
+    }
+  },
+  "part": {
+    "description": "等距（2.5D）机械示意图：把装置画成可辨认的立体零件，用于装配图、爆炸图与剖面图。零件数控制在 3~6 个，超过 8 个会被截断。",
+    "props": {
+      "title": "string, <= 16 chars",
+      "mode": "'assembled' | 'exploded' | 'cutaway', 默认 assembled；exploded 自动沿质心外扩，cutaway 在右前方做剖面",
+      "parts": "IsoPart[], 3~6 个",
+      "parts[].id": "string, 唯一标识, 用于 data-part",
+      "parts[].label": "string, <= 8 chars, 引线标签, 留空则不画引线",
+      "parts[].shape": "'box' | 'cylinder' | 'gear' | 'pipe'",
+      "parts[].pos": "{x, y, z} 世界坐标, 以 0 为装配原点, 单位约等于 1px 基准",
+      "parts[].size": "{w, d, h} 尺寸, 默认 120",
+      "parts[].tone": "'base' | 'accent' | 'muted', 默认 base；一帧最多 1 个 accent",
+      "parts[].offset": "{x, y, z} 可选, exploded 模式下覆盖自动外扩向量"
+    }
+  },
+  "callout": {
+    "description": "编号引线 + 参数读数：技术图纸式的规格清单，每条一行，读数值右对齐。",
+    "props": {
+      "title": "string, <= 16 chars",
+      "items": "{index: string<=3, text: string<=18, value: string<=10, unit: string<=6}[], 2~5 项",
+      "items[].index": "string, 编号, 默认 01 起自增"
+    }
+  },
+  "matrix": {
+    "description": "双轴关系矩阵。新片默认不用，仅在确实存在两轴关系时使用。",
+    "props": {
+      "title": "string, <= 16 chars",
+      "rows": "string[], 2~4 个行标签, 每项 <= 6 字",
+      "cols": "string[], 3~6 个列标签, 每项 <= 6 字",
+      "hot": "[rowIndex, colIndex][], 1~3 个高亮交点, 索引从 0 开始",
+      "legendHot": "string, <= 6 chars",
+      "legendCold": "string, <= 6 chars"
+    }
+  }
+}

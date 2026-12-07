@@ -5,6 +5,7 @@ import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
 import { ensureAudio } from './audio.js';
+import { renderIsoSvg, type IsoPartProps } from './iso.js';
 import { renderComposition, buildBgm, buildBgmFromFile, mixAudio, muxVideo, probeDuration, concatClips, scaleVideo, tagAigc } from './render.js';
 import { runCheck } from './qa.js';
 import { runVisualQa } from './visualQa.js';
@@ -179,6 +180,32 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
         legacyHtml: `<div class="matrix" style="--matrix-n:${n}">${cells.join('')}</div>`,
         legendHot: esc(String(p.legendHot ?? '')),
         legendCold: esc(String(p.legendCold ?? '')),
+      };
+    }
+    case 'part': {
+      const mode = p.mode === 'exploded' || p.mode === 'cutaway' ? p.mode : 'assembled';
+      const kicker =
+        mode === 'exploded' ? 'EXPLODED VIEW' : mode === 'cutaway' ? 'SECTION CUT' : 'ASSEMBLED VIEW';
+      return {
+        kicker: esc(String(p.kicker ?? kicker)),
+        title: esc(String(p.title ?? '')),
+        svg: renderIsoSvg(p as IsoPartProps),
+      };
+    }
+    case 'callout': {
+      const items = Array.isArray(p.items) ? (p.items as Array<Record<string, unknown>>) : [];
+      const rows = items
+        .slice(0, 6)
+        .map((it, i) => {
+          const index = String(it.index ?? String(i + 1).padStart(2, '0'));
+          const unit = it.unit === undefined || it.unit === '' ? '' : `<em class="callout-unit">${esc(String(it.unit))}</em>`;
+          return `<div class="callout-item anim"><span class="callout-idx">${esc(index)}</span><span class="callout-text">${esc(String(it.text ?? ''))}</span><span class="callout-leader"></span><span class="callout-value">${esc(String(it.value ?? ''))}${unit}</span></div>`;
+        })
+        .join('');
+      return {
+        kicker: esc(String(p.kicker ?? 'PARAMETERS')),
+        title: esc(String(p.title ?? '')),
+        items: rows,
       };
     }
     case 'chart': {

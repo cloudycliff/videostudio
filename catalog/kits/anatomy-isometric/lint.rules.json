@@ -1,0 +1,15 @@
+{
+  "bannedPatterns": [
+    "no-raw-color",
+    "no-rgb",
+    "no-hsl",
+    "no-font-size-literal",
+    "no-random",
+    "no-wallclock",
+    "no-network"
+  ],
+  "caption": {
+    "maxLines": 2,
+    "safeBottomPct": 9
+  }
+}

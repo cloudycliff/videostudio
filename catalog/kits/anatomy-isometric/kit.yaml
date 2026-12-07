@@ -1,0 +1,20 @@
+id: anatomy-isometric
+name: 浅色等距剖面机械风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [mechanism, hardware, engineering, explainer]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [机械, 原理, 剖面, 齿轮, 发动机, 泵, 结构, 工业, 硬件, 装置, 装配, 零件, 拆解]
+bestFor: 机械与硬件工作原理、装置结构拆解、工业产品与工程原理讲解
+avoidFor: 情绪化叙事、儿童内容、无实物的抽象概念
+fonts: [Microsoft YaHei, Cascadia Mono]
+provenance:
+  origin: 自研（等距 2.5D 剖面孔径，纯 SVG 生成，无 3D 引擎）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
