@@ -1,0 +1,21 @@
+id: timeline-chronicle
+name: 时间线编年风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [history, timeline, company]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [时间线, 发展, 演变, 里程碑, 阶段, 年表, 编年, 历程, 演进]
+bestFor: 发展历程、事件复盘、公司史、制度演进
+avoidFor: 纯观点、产品促销、数据图表
+fonts: [Noto Serif SC, Microsoft YaHei]
+provenance:
+  origin: 自研（Phase 2 · 时间线编年风）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png

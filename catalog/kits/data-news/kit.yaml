@@ -1,0 +1,21 @@
+id: data-news
+name: 数据新闻风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [data, business, tech, report]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [数据, 增长, 市场, 统计, 趋势, 报告, 指标, 财报, 用户, 转化, 留存]
+bestFor: 数据解读、增长复盘、市场与财报、指标说明
+avoidFor: 历史叙事、儿童内容、纯观点金句
+fonts: [Microsoft YaHei, Cascadia Mono]
+provenance:
+  origin: 自研（Phase 2 · 数据新闻风）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png

@@ -1,0 +1,21 @@
+id: step-flow
+name: 步骤流程风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [tutorial, howto, process]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [步骤, 教程, 流程, 操作, 方法, 指南, 如何, 上手, 设置, 清单]
+bestFor: 操作教程、流程图解、上手步骤、检查清单
+avoidFor: 历史叙事、观点评论、数据报告
+fonts: [Noto Serif SC, Microsoft YaHei]
+provenance:
+  origin: 自研（Phase 2 · 步骤流程风）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png

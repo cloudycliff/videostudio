@@ -181,6 +181,112 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
         legendCold: esc(String(p.legendCold ?? '')),
       };
     }
+    case 'chart': {
+      const labels = ((p.labels ?? []) as unknown[]).map((v) => esc(String(v)));
+      const values = ((p.values ?? []) as unknown[]).map((v) => Number(v) || 0);
+      const type = p.type === 'line' || p.type === 'donut' ? String(p.type) : 'bar';
+      const unit = esc(String(p.unit ?? ''));
+      const legend = esc(String(p.legend ?? ''));
+      const W = 1100;
+      const H = 420;
+      const pad = 64;
+      let svg = '';
+      if (type === 'bar') {
+        const n = Math.max(1, values.length);
+        const gap = (W - pad * 2) / n;
+        const bw = Math.min(110, gap * 0.58);
+        const max = Math.max(1, ...values);
+        const bars = values
+          .map((v, i) => {
+            const h = Math.max(2, (v / max) * (H - pad * 2));
+            const x = pad + gap * i + (gap - bw) / 2;
+            const y = H - pad - h;
+            return [
+              `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="var(--color-accent)"/>`,
+              `<text x="${(x + bw / 2).toFixed(1)}" y="${(y - 12).toFixed(1)}" text-anchor="middle" font-size="22" fill="var(--color-text)" font-family="var(--font-mono)">${v}${unit}</text>`,
+              `<text x="${(x + bw / 2).toFixed(1)}" y="${H - pad + 30}" text-anchor="middle" font-size="20" fill="var(--color-text-muted)">${labels[i] ?? ''}</text>`,
+            ].join('');
+          })
+          .join('');
+        svg = `<svg viewBox="0 0 ${W} ${H}" role="img"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="var(--color-line)" stroke-width="2"/>${bars}</svg>`;
+      } else if (type === 'line') {
+        const max = Math.max(1, ...values);
+        const pts = values.map((v, i) => {
+          const x = values.length === 1 ? W / 2 : pad + ((W - pad * 2) * i) / (values.length - 1);
+          const y = H - pad - (v / max) * (H - pad * 2);
+          return [x, y] as const;
+        });
+        const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const dots = pts
+          .map(
+            ([x, y], i) =>
+              `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="var(--color-accent)"/><text x="${x.toFixed(1)}" y="${(y - 18).toFixed(1)}" text-anchor="middle" font-size="20" fill="var(--color-text)" font-family="var(--font-mono)">${values[i]}${unit}</text><text x="${x.toFixed(1)}" y="${H - pad + 30}" text-anchor="middle" font-size="20" fill="var(--color-text-muted)">${labels[i] ?? ''}</text>`,
+          )
+          .join('');
+        svg = `<svg viewBox="0 0 ${W} ${H}" role="img"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="var(--color-line)" stroke-width="2"/><polyline points="${poly}" fill="none" stroke="var(--color-accent)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
+      } else {
+        const pct = Math.max(0, Math.min(100, values[0] ?? 0));
+        const r = 120;
+        const c = 2 * Math.PI * r;
+        const dash = (c * pct) / 100;
+        svg = `<svg viewBox="0 0 380 380" role="img"><circle cx="190" cy="190" r="${r}" fill="none" stroke="var(--color-surface-alt)" stroke-width="28"/><circle cx="190" cy="190" r="${r}" fill="none" stroke="var(--color-accent)" stroke-width="28" stroke-dasharray="${dash.toFixed(1)} ${(c - dash).toFixed(1)}" transform="rotate(-90 190 190)"/><text x="190" y="205" text-anchor="middle" font-size="56" fill="var(--color-text)" font-family="var(--font-mono)">${pct}${unit || '%'}</text>${labels[0] ? `<text x="190" y="252" text-anchor="middle" font-size="20" fill="var(--color-text-muted)">${labels[0]}</text>` : ''}</svg>`;
+      }
+      return { title: esc(String(p.title ?? '')), svg, legend };
+    }
+    case 'stats': {
+      const items = (p.items ?? []) as Array<Record<string, unknown>>;
+      return {
+        title: esc(String(p.title ?? '')),
+        items: items
+          .map(
+            (it) =>
+              `<div class="stat anim"><div class="stat-value">${esc(String(it.value ?? ''))}</div><div class="stat-label">${esc(String(it.label ?? ''))}</div>${
+                it.delta ? `<div class="stat-delta">${esc(String(it.delta))}</div>` : ''
+              }</div>`,
+          )
+          .join(''),
+      };
+    }
+    case 'compare': {
+      const col = (c: Record<string, unknown>): string =>
+        `<div class="compare-col anim"><div class="compare-name">${esc(String(c?.name ?? ''))}</div><ul>${(
+          (c?.points ?? []) as unknown[]
+        )
+          .map((t) => `<li>${esc(String(t))}</li>`)
+          .join('')}</ul></div>`;
+      return {
+        title: esc(String(p.title ?? '')),
+        left: col((p.left ?? {}) as Record<string, unknown>),
+        right: col((p.right ?? {}) as Record<string, unknown>),
+        verdict: esc(String(p.verdict ?? '')),
+      };
+    }
+    case 'timeline': {
+      const items = (p.items ?? []) as Array<Record<string, unknown>>;
+      return {
+        title: esc(String(p.title ?? '')),
+        items: items
+          .map(
+            (it) =>
+              `<div class="tl-item anim"><div class="tl-year">${esc(String(it.year ?? ''))}</div><div class="tl-text">${esc(String(it.text ?? ''))}</div></div>`,
+          )
+          .join(''),
+      };
+    }
+    case 'steps': {
+      const items = (p.items ?? []) as Array<Record<string, unknown>>;
+      return {
+        title: esc(String(p.title ?? '')),
+        items: items
+          .map(
+            (it, i) =>
+              `<div class="step anim"><div class="step-idx">${String(i + 1).padStart(2, '0')}</div><div class="step-title">${esc(String(it.title ?? ''))}</div>${
+                it.desc ? `<div class="step-desc">${esc(String(it.desc))}</div>` : ''
+              }</div>`,
+          )
+          .join(''),
+      };
+    }
     default:
       throw new Error(`unknown component: ${scene.component}`);
   }

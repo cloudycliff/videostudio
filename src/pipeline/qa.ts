@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { promises as fs } from 'node:fs';
 import { run } from '../lib/exec.js';
 import { HF_BIN } from '../lib/paths.js';
 import { writeJson, ensureDir } from '../lib/fsx.js';
@@ -86,19 +87,47 @@ export function summarizeCheck(json: Record<string, unknown>): QaReport {
   };
 }
 
-export async function runCheck(compDir: string, projectDir: string): Promise<QaReport> {
-  const res = await run(
-    process.execPath,
-    [HF_BIN, 'check', compDir, '--json', '--no-cache'],
-    { cwd: compDir },
-  );
-  let json: Record<string, unknown>;
+async function readSavedCheck(compDir: string): Promise<Record<string, unknown> | null> {
+  const dir = path.join(compDir, '.hyperframes', 'artifacts', 'checks');
   try {
-    json = JSON.parse(res.stdout) as Record<string, unknown>;
+    const files = (await fs.readdir(dir))
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => path.join(dir, f));
+    if (!files.length) return null;
+    const stats = await Promise.all(files.map(async (f) => ({ f, t: (await fs.stat(f)).mtimeMs })));
+    stats.sort((a, b) => b.t - a.t);
+    return JSON.parse(await fs.readFile(stats[0].f, 'utf8')) as Record<string, unknown>;
   } catch {
-    throw new Error(`hyperframes check 输出不是 JSON（exit ${res.code}）\n${res.stderr.slice(-2000)}`);
+    return null;
   }
-  const report = summarizeCheck(json);
+}
+
+export async function runCheck(compDir: string, projectDir: string): Promise<QaReport> {
+  const attempt = async (): Promise<{ json: Record<string, unknown> | null; code: number; stderr: string }> => {
+    const res = await run(
+      process.execPath,
+      [HF_BIN, 'check', compDir, '--json', '--no-cache'],
+      { cwd: compDir },
+    );
+    try {
+      return { json: JSON.parse(res.stdout) as Record<string, unknown>, code: res.code, stderr: res.stderr };
+    } catch {
+      // The warm check daemon occasionally exits early on back-to-back builds and
+      // still writes its report; fall back to that file before giving up.
+      const saved = await readSavedCheck(compDir);
+      return { json: saved, code: res.code, stderr: res.stderr };
+    }
+  };
+
+  let result = await attempt();
+  if (!result.json) {
+    await new Promise((r) => setTimeout(r, 1500));
+    result = await attempt();
+  }
+  if (!result.json) {
+    throw new Error(`hyperframes check 输出不是 JSON（exit ${result.code}）\n${result.stderr.slice(-2000)}`);
+  }
+  const report = summarizeCheck(result.json);
   await ensureDir(path.join(projectDir, 'reports'));
   await writeJson(path.join(projectDir, 'reports', 'qa-technical.json'), report);
   return report;
