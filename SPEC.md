@@ -811,12 +811,14 @@ CLI 能力 1:1 映射为 Host Tool；Client UI 不在范围。
 - ✅ **第二套 kit**：选 `warm-paper-desk`（暖色纸面），与暗色科技形成明显区分；已实测 `m2-warm` 全链路。
 - ✅ **第三套 kit**：`lineart-whiteboard`（手绘线稿）已实现并出片；三种视觉方向（暗色 / 暖色 / 手绘）互补。
 - ✅ **第四套 kit**：`blackgold-glow`（暗金商业）已实现并出片；四套覆盖暗色科技、暖色纸面、手绘、暗金商业。
-- ✅ **画幅**：四套 kit 均支持 16:9 / 9:16 / 1:1；竖屏与方形下卡片纵向堆叠、字号与安全区按 profile 调整。
+- ✅ **画幅**：四套 kit 均支持 16:9 / 9:16 / 1:1 / 3:4；竖屏、方形与 3:4 下卡片纵向堆叠、字号与安全区按 profile 调整。
 - ✅ **品牌素材**：`brand/brand.yaml` 提供片头、片尾与 logo 水印，所有项目默认继承。
 - ✅ **成片阶段合规**：混音后抽样 4 帧做文字抄录与地图/商标/肖像识别，结果并入合规结论；地图阻断、其余警告。
 - ✅ **素材溯源**：构建时自动登记 logo / BGM / TTS 音色，`DELIVERY.md` 附许可表并提示待确认项。
 - ✅ **AIGC 标识**：默认开启；左上角角标 + mp4 `title`/`comment` 元数据。
 - ✅ **事实性断言**：`--fact-check` 开启后 plan 输出 claims 表，含类型、依据与风险等级，写入 `reports/claims.json`。
+- ✅ **3:4 画幅**：四套 kit 增加 3:4 profile，实测 m9-34（1080×1440，36.76s）。
+- ✅ **Studio 预览**：`video preview <slug> [--stop]` 后台打开/停止 HyperFrames Studio。
 
 ### 待确认
 
