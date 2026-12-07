@@ -4,7 +4,7 @@ version: 0.1.0
 engine: hyperframes
 tier: curated
 genres: [explainer, science, history, kids]
-aspectRatios: [16:9, 9:16, 1:1]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
 audioModes: [voiceover, music_only_beat_locked]
 languages: [zh]
 keywords: [科普, 历史, 故事, 冷知识, 趣味, 儿童, 动物, 生活, 为什么, 原理, 速览, 漫画]

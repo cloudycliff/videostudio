@@ -19,8 +19,9 @@ import { LlmClient } from './llm/client.js';
 import { fetchBilling } from './llm/billing.js';
 import { readUsage, summarize } from './llm/usage.js';
 import { formatUsd } from './llm/pricing.js';
-import { readJson } from './lib/fsx.js';
-import { projectDir } from './lib/paths.js';
+import { readJson, exists } from './lib/fsx.js';
+import { projectDir, HF_BIN } from './lib/paths.js';
+import { run } from './lib/exec.js';
 import { computeTimings } from './pipeline/timings.js';
 import { runVisualQa } from './pipeline/visualQa.js';
 import type { AudioMeta, StoryboardScene } from './pipeline/build.js';
@@ -42,6 +43,7 @@ const USAGE = `
                 [--quality draft|looks|delivery] [--no-visual] [--no-compliance]
   status <slug>             查看项目状态与产物
   qa <slug> [--visual]      跑 L0 技术检查；加 --visual 再跑 L2 视觉语义
+  preview <slug> [--stop]   在 HyperFrames Studio 打开已构建的 composition
   explore <slug> [--kits a,b,c]  同一场景多 kit 定妆对比板（boards/explore.*）
   compliance <text> [--platform p]  用规则包扫描文案，输出告警与结论
   distill <image> --id <id> 从参考图提取调色板，基于现有 kit 生成新风格
@@ -73,6 +75,7 @@ async function main(): Promise<number> {
       kits: { type: 'string' },
       platform: { type: 'string' },
       'fact-check': { type: 'boolean', default: false },
+      stop: { type: 'boolean', default: false },
       'no-visual': { type: 'boolean', default: false },
       'no-compliance': { type: 'boolean', default: false },
       visual: { type: 'boolean', default: false },
@@ -325,6 +328,22 @@ async function main(): Promise<number> {
     console.log(`[explore] ${res.kits.join(', ')}`);
     console.log(`[explore] board: ${res.board}`);
     console.log(`[explore] html:  ${res.html}`);
+    return 0;
+  }
+
+  if (cmd === 'preview') {
+    if (!sub) throw new Error('usage: video preview <slug> [--stop]');
+    const pdir = projectDir(sub);
+    const compDir = path.join(pdir, 'compositions');
+    if (!values.stop && !(await exists(path.join(compDir, 'index.html')))) {
+      throw new Error('还没有 composition：先运行 `pnpm video build ' + sub + '`');
+    }
+    const args = [HF_BIN, 'preview', ...(values.stop ? ['--stop'] : ['--background'])];
+    const res = await run(process.execPath, args, { cwd: compDir, verbose: false });
+    if (res.code !== 0) {
+      throw new Error(`hyperframes preview failed (${res.code})\n${res.stderr.slice(-2000)}`);
+    }
+    console.log((res.stdout || res.stderr).trim());
     return 0;
   }
 

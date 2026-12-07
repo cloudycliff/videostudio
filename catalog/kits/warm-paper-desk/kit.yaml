@@ -4,7 +4,7 @@ version: 0.1.0
 engine: hyperframes
 tier: curated
 genres: [education, explainer, business, methodology]
-aspectRatios: [16:9, 9:16, 1:1]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
 audioModes: [voiceover, music_only_beat_locked]
 languages: [zh]
 keywords: [方法, 教程, 学习, 笔记, 记忆, 效率, 商业, 复盘, 职场, 沟通, 教育, 习惯, 写作, 读书]

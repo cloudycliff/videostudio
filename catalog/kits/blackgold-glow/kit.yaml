@@ -4,7 +4,7 @@ version: 0.1.0
 engine: hyperframes
 tier: curated
 genres: [business, strategy, tech_opinion]
-aspectRatios: [16:9, 9:16, 1:1]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
 audioModes: [voiceover, music_only_beat_locked]
 languages: [zh]
 keywords: [商业, 博弈, 策略, 观点, 金句, 增长, 竞争, 品牌, 市场, 定价, 价格, 经济, 利润, 生意]

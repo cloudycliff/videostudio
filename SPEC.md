@@ -195,7 +195,7 @@ version: 1.2.0
 engine: hyperframes
 tier: curated                 # curated | imported
 genres: [business, strategy, tech_opinion]
-aspectRatios: [16:9, 9:16, 3:4]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
 audioModes: [music_only_beat_locked, voiceover]
 languages: [zh, en]
 bestFor: 反直觉商业观点、博弈论模型、金句短片
@@ -584,6 +584,7 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 | `video build <slug>` | 低层构建：TTS → 场景渲染 → 拼接 → 混音 | `--force`、`--quality`、`--no-visual` |
 | `video status <slug>` | 状态、产物哈希、下一步 | |
 | `video qa <slug>` | L0 技术检查 | lint / runtime / layout / contrast；`--visual` 加跑 L2 |
+| `video preview <slug> [--stop]` | 在 HyperFrames Studio 打开 composition | 后台预览，支持停止 |
 | `video explore <slug> [--kits a,b,c]` | 同一场景多 kit 对比板 | 本地渲染，不调 LLM |
 | `video compliance <text>` | 文案合规扫描 | `--platform` 叠加平台规则；block 时退出码 4 |
 | `video kit lint <id>` / `video kit show <id>` | 风格资产校验与元数据 | |

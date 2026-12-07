@@ -4,7 +4,7 @@ version: 0.1.0
 engine: hyperframes
 tier: curated
 genres: [tech, ai, science, explainer]
-aspectRatios: [16:9, 9:16, 1:1]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
 audioModes: [voiceover, music_only_beat_locked]
 languages: [zh]
 keywords: [科技, AI, 人工智能, 原理, 机制, 模型, 算法, 架构, 数据, 计算机, 物理, 化学, 生物, Transformer, 注意力]
