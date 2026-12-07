@@ -1,0 +1,21 @@
+id: ink-wash
+name: 国风水墨风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [culture, poetry, history, philosophy]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [诗词, 国风, 水墨, 山水, 传统, 文化, 书法, 意境, 古文, 禅, 节气]
+bestFor: 诗词、传统文化、历史人文、意境类短片
+avoidFor: 数据、产品对比、儿童快节奏内容
+fonts: [KaiTi, Noto Serif SC]
+provenance:
+  origin: 自研（Phase 3 · 国风水墨）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png

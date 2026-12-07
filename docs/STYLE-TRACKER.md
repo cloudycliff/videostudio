@@ -28,6 +28,8 @@
 | D9 | `versus-compare` | 对比擂台风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / compare |
 | D10 | `timeline-chronicle` | 时间线编年风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / timeline |
 | D11 | `step-flow` | 步骤流程风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / steps |
+| D12 | `ink-wash` | 国风水墨风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix |
+| D13 | `quote-interview` | 引用访谈风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / quote |
 
 ## 模式 A · 换皮型（半天/套）
 
@@ -41,7 +43,7 @@
 | A3 | `terminal-code` | 终端代码风 | 等宽字体、绿/琥珀色、行号与光标 | 编程、命令行、安全 | tech-editorial-dark | 💡 |
 | A4 | `neon-cyber` | 霓虹赛博风 | 近黑 + 青/品红发光、扫描线 | 前沿科技、游戏、元宇宙 | tech-editorial-dark | 💡 |
 | A5 | `retro-vhs` | 复古故障风 | 色差、噪点、录像带角标 | 千禧怀旧、音乐、亚文化 | blackgold-glow | 💡 |
-| A6 | `ink-wash` | 国风水墨风 | 墨色、留白、印章红、竖排标题 | 诗词、历史、传统文化 | warm-paper-desk | 💡 |
+| A6 | `ink-wash` | 国风水墨风 | 墨色、留白、印章红、竖排标题 | 诗词、历史、传统文化 | warm-paper-desk | ✅ |
 | A7 | `bold-poster` | 极简标语风 | 单色块面 + 超大标语 | 金句、宣言、品牌短片 | blackgold-glow | ✅ |
 | A8 | `steampunk-brass` | 蒸汽朋克风 | 黄铜、齿轮纹、深棕底 | 机械史、冒险、复古科幻 | blackgold-glow | 💡 |
 
@@ -56,7 +58,7 @@
 | B3 | `step-flow` | 步骤流程风 | 编号步骤条、连线箭头、当前步高亮 | 教程、操作说明、流程 | ✅ |
 | B4 | `versus-compare` | 对比擂台风 | 左右分栏、VS 标记、逐项打分 | 产品对比、方案选型、辩论 | ✅ |
 | B5 | `kids-crayon` | 儿童蜡笔风 | 手绘边框、贴纸元素、圆润字体 | 儿童内容、亲子、启蒙 | 💡 |
-| B6 | `quote-interview` | 引用访谈风 | 大引号、人物卡、逐句高亮 | 访谈、金句、观点摘录 | 💡 |
+| B6 | `quote-interview` | 引用访谈风 | 大引号、人物卡、逐句高亮 | 访谈、金句、观点摘录 | ✅ |
 | B7 | `lamplight-history` | 暖夜历史风 | 卷轴/灯火 motif（可选新组件） | 历史、人文、制度演进 | ✅ |
 
 ## 模式 C · 新渲染范式（数天到数周/套）
@@ -71,9 +73,9 @@
 
 ## 进度统计
 
-- 已完成：11（D1–D11）
+- 已完成：13（D1–D13）
 - 已排期：1（C1）
-- 候选：8（A1、A3、A4、A5、A6、A8、B5、B6）
+- 候选：6（A1、A3、A4、A5、A8、B5）
 - 暂停：2（C2、C3）
 
 > 完成一套后，把对应行的状态改为 ✅，并在「已完成」表追加一行；候选被否掉时改为 ⏸ 并注明原因。

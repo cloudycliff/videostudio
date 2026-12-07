@@ -287,6 +287,13 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
           .join(''),
       };
     }
+    case 'quote': {
+      return {
+        quote: esc(String(p.quote ?? '')),
+        speaker: esc(String(p.speaker ?? '')),
+        role: esc(String(p.role ?? '')),
+      };
+    }
     default:
       throw new Error(`unknown component: ${scene.component}`);
   }
