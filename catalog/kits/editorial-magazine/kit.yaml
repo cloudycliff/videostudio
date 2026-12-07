@@ -1,0 +1,21 @@
+id: editorial-magazine
+name: 报刊编辑风
+version: 0.1.0
+engine: hyperframes
+tier: curated
+genres: [culture, humanities, opinion, deep_dive]
+aspectRatios: [16:9, 9:16, 1:1, 3:4]
+audioModes: [voiceover, music_only_beat_locked]
+languages: [zh]
+keywords: [深度, 文化, 人物, 解读, 评论, 阅读, 书, 电影, 艺术, 社会, 观察, 专栏, 访谈]
+bestFor: 深度解读、文化观察、人物与书影评、社会议题
+avoidFor: 儿童内容、强促销、赛博科技
+fonts: [Noto Serif SC, Microsoft YaHei]
+provenance:
+  origin: 自研（Phase 1 · 报刊编辑）
+  license: internal
+assets:
+  tokens: tokens.json
+  components: components/
+  linter: lint.rules.json
+preview: preview/frame-01.png
