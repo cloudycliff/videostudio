@@ -222,6 +222,8 @@ preview: preview/frame-01.png
 
 ### 3.7 风格库路线图（Curated Seed Pack）
 
+> **制作进度以 `docs/STYLE-TRACKER.md` 为准。** 本表只保留早期 8 套的定位；后续候选按「换皮 / 加组件 / 新范式」三种模式记录在台账中，完成一套就在台账里勾掉。
+
 | # | 风格 ID | 视觉气质 | 覆盖题材 | 渲染底座 | 状态 |
 |---|---|---|---|---|---|
 | 1 | `tech-editorial-dark` | 深色科技编辑、网格与代码感 | 科技 / AI / 机制拆解 | hyperframes | ✅ 已完成 0.1.0 |
