@@ -9,6 +9,7 @@ export async function ensureAudio(
   bpm: number,
   lead = 0,
   tail = 0,
+  configHash = '',
 ): Promise<string> {
   const script = path.join(ROOT, 'scripts', 'tts.py');
   const python = process.env.VDS_PYTHON ?? 'python';
@@ -21,6 +22,7 @@ export async function ensureAudio(
       '--bpm', String(bpm),
       '--lead', String(lead),
       '--tail', String(tail),
+      '--config-hash', configHash,
     ],
     { cwd: ROOT, verbose: true },
   );

@@ -83,6 +83,7 @@ export interface AudioMeta {
   schemaVersion: number;
   fps: number;
   durationS: number;
+  configHash?: string;
   voice: { provider: string; voice: string; rate: string };
   lines: AudioLine[];
   beats: { bpm: number; gridS: number; downbeats: number[]; source: string };
@@ -713,9 +714,28 @@ export async function build(
   const lead = brandCfg?.intro.enabled ? brandCfg.intro.durationS : 0;
   const tail = brandCfg?.outro.enabled ? brandCfg.outro.durationS : 0;
 
+  const audioConfigHash = sha256(
+    [
+      scriptRaw,
+      String(lead),
+      String(tail),
+      project.audio.voice,
+      project.audio.rate,
+      String(project.audio.bpm ?? 90),
+    ].join('|'),
+  );
   const metaPath = path.join(pdir, 'audio', 'audio_meta.json');
-  if (opts.force || !(await exists(metaPath))) {
-    await ensureAudio(pdir, project.fps, project.audio.bpm ?? 90, lead, tail);
+  let needsAudio = opts.force || !(await exists(metaPath));
+  if (!needsAudio) {
+    try {
+      const prev = JSON.parse(await readText(metaPath)) as AudioMeta;
+      if (prev.configHash !== audioConfigHash) needsAudio = true;
+    } catch {
+      needsAudio = true;
+    }
+  }
+  if (needsAudio) {
+    await ensureAudio(pdir, project.fps, project.audio.bpm ?? 90, lead, tail, audioConfigHash);
   }
   const audioRaw = await readText(metaPath);
   const audio = JSON.parse(audioRaw) as AudioMeta;

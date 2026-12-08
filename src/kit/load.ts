@@ -29,6 +29,8 @@ export interface CanvasProfile {
   padX: number;
   padTop: number;
   padBottom: number;
+  /** Optional asymmetric right padding (platform action rails). */
+  padRight?: number;
   captionMaxWidth: number;
   safeAreaPct: { top: number; bottom: number; left: number; right: number };
   /** Optional per-aspect override for the caption's distance from the bottom. */
@@ -153,6 +155,7 @@ export function tokensToCss(t: Tokens): string {
     lines.push(`  --pad-x: ${p.padX}px;`);
     lines.push(`  --pad-top: ${p.padTop}px;`);
     lines.push(`  --pad-bottom: ${p.padBottom}px;`);
+    if (p.padRight !== undefined) lines.push(`  --pad-right: ${p.padRight}px;`);
     lines.push(`  --caption-max-w: ${p.captionMaxWidth}px;`);
     lines.push(`  --safe-top: ${p.safeAreaPct.top}%;`);
     lines.push(`  --safe-bottom: ${p.safeAreaPct.bottom}%;`);

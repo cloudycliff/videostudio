@@ -56,6 +56,7 @@ def main() -> int:
     ap.add_argument("--bpm", type=float, default=90.0)
     ap.add_argument("--lead", type=float, default=0.0, help="leading silence for intro")
     ap.add_argument("--tail", type=float, default=0.0, help="trailing silence for outro")
+    ap.add_argument("--config-hash", default="", help="hash of script + audio config")
     args = ap.parse_args()
 
     pdir = Path(args.project).resolve()
@@ -141,6 +142,7 @@ def main() -> int:
     meta = {
         "schemaVersion": 1,
         "fps": fps,
+        "configHash": args.config_hash,
         "durationS": round(q(total), 4),
         "voice": {"provider": "edge-tts", "voice": voice, "rate": rate},
         "lines": lines_out,

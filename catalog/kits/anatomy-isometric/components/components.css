@@ -48,7 +48,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: var(--pad-top, 96px) var(--pad-x, 128px) var(--pad-bottom, 160px);
+  padding: var(--pad-top, 96px) var(--pad-right, var(--pad-x, 128px)) var(--pad-bottom, 160px) var(--pad-x, 128px);
 }
 
 .scene-glow {
