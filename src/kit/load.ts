@@ -31,6 +31,8 @@ export interface CanvasProfile {
   padBottom: number;
   captionMaxWidth: number;
   safeAreaPct: { top: number; bottom: number; left: number; right: number };
+  /** Optional per-aspect override for the caption's distance from the bottom. */
+  captionBottomPct?: number;
   typeScale?: Record<string, number>;
 }
 
@@ -151,6 +153,9 @@ export function tokensToCss(t: Tokens): string {
     lines.push(`  --safe-bottom: ${p.safeAreaPct.bottom}%;`);
     lines.push(`  --safe-left: ${p.safeAreaPct.left}%;`);
     lines.push(`  --safe-right: ${p.safeAreaPct.right}%;`);
+    if (p.captionBottomPct !== undefined) {
+      lines.push(`  --caption-bottom: ${p.captionBottomPct}%;`);
+    }
     for (const [k, v] of Object.entries(p.typeScale ?? {})) {
       const base = t.type.scalePx[k];
       if (base) lines.push(`  --fs-${camel(k)}: ${Math.round(base * v)}px;`);

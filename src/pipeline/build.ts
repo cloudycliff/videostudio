@@ -97,7 +97,7 @@ function fill(tpl: string, vars: Record<string, string | number>): string {
   return tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
 }
 
-function varsFor(scene: StoryboardScene): Record<string, string | number> {
+function varsFor(scene: StoryboardScene, aspect = '16:9'): Record<string, string | number> {
   const p = scene.props as Record<string, any>;
   switch (scene.component) {
     case 'title':
@@ -186,10 +186,18 @@ function varsFor(scene: StoryboardScene): Record<string, string | number> {
       const mode = p.mode === 'exploded' || p.mode === 'cutaway' ? p.mode : 'assembled';
       const kicker =
         mode === 'exploded' ? 'EXPLODED VIEW' : mode === 'cutaway' ? 'SECTION CUT' : 'ASSEMBLED VIEW';
+      // Portrait canvases reserve side rails for platform UI, so pull the
+      // label columns inward, keep all labels on the left and give the drawing
+      // the remaining width.
+      const portrait = aspect === '9:16';
+      const gutter = portrait ? 56 : 0;
       return {
         kicker: esc(String(p.kicker ?? kicker)),
         title: esc(String(p.title ?? '')),
-        svg: renderIsoSvg(p as IsoPartProps),
+        svg: renderIsoSvg(p as IsoPartProps, {
+          gutter,
+          labelSide: portrait ? 'left' : undefined,
+        }),
       };
     }
     case 'callout': {
@@ -349,7 +357,7 @@ export function buildHtml(
       return [
         `<section id="scene-${t.scene.id}" class="scene clip" data-scene="${t.scene.id}" data-start="${t.start.toFixed(3)}" data-duration="${t.duration.toFixed(3)}" data-track-index="0">`,
         '  <div class="scene-glow"></div>',
-        fill(tpl, varsFor(t.scene)),
+        fill(tpl, varsFor(t.scene, project.aspectRatio ?? '16:9')),
         '</section>',
       ].join('\n');
     })
@@ -359,7 +367,7 @@ export function buildHtml(
     ? audio.lines
         .map(
           (l) =>
-            `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
+            `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-layout-allow-safe-zone data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
         )
         .join('\n')
     : '';
@@ -478,7 +486,7 @@ export function buildSceneHtml(
     .map((l) => {
       const start = rel(l.startS);
       const end = Math.min(timing.duration, rel(l.endS));
-      return `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-start="${start.toFixed(3)}" data-duration="${Math.max(0.1, end - start).toFixed(3)}">${esc(l.text)}</div>`;
+      return `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-layout-allow-safe-zone data-start="${start.toFixed(3)}" data-duration="${Math.max(0.1, end - start).toFixed(3)}">${esc(l.text)}</div>`;
     })
     .join('\n');
   const captionTweens = sceneLines
@@ -508,7 +516,7 @@ export function buildSceneHtml(
     <div class="vignette"></div>
     <section id="scene-${timing.scene.id}" class="scene clip" data-scene="${timing.scene.id}" data-start="0" data-duration="${timing.duration.toFixed(3)}" data-track-index="0">
       <div class="scene-glow"></div>
-${isBrandScene ? brandSceneHtml(timing.scene, brand ?? null) : fill(tpl!, varsFor(timing.scene))}
+${isBrandScene ? brandSceneHtml(timing.scene, brand ?? null) : fill(tpl!, varsFor(timing.scene, aspect))}
     </section>
     <div class="caption-layer">
 ${captionsHtml}

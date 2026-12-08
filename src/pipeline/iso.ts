@@ -45,6 +45,21 @@ export interface IsoPartProps {
   parts?: IsoPartSpec[];
 }
 
+export interface IsoRenderOptions {
+  /**
+   * Extra inset (viewBox units) applied to the label columns on both sides.
+   * Portrait canvases pass a positive gutter so labels stay clear of platform
+   * UI rails; the drawing area shrinks by the same amount.
+   */
+  gutter?: number;
+  /**
+   * Force every label into one column. Portrait canvases use 'left': platform
+   * action rails reserve the right edge, so no text may sit there — the drawing
+   * itself may still use the full width.
+   */
+  labelSide?: 'left' | 'right';
+}
+
 interface Vec3 {
   x: number;
   y: number;
@@ -211,7 +226,7 @@ function buildPart(spec: IsoPartSpec, fallbackIndex: number, offset: Vec3): Buil
   };
 }
 
-function explodeOffsets(parts: IsoPartSpec[]): Vec3[] {
+export function explodeOffsets(parts: IsoPartSpec[]): Vec3[] {
   const centres = parts.map((p) => ({
     x: num(p.pos?.x, 0) + num(p.size?.w, 120) / 2,
     y: num(p.pos?.y, 0) + num(p.size?.d, 120) / 2,
@@ -293,12 +308,15 @@ interface LabelSlot {
  * Put each label in a column, sorted by anchor height. Two sorted columns joined
  * by straight segments cannot cross, which is what keeps leaders legible.
  */
-function layoutLabels(anchors: Array<{ anchor: Pt; label: string }>): LabelSlot[] {
+export function layoutLabels(
+  anchors: Array<{ anchor: Pt; label: string }>,
+  forceSide?: 'left' | 'right',
+): LabelSlot[] {
   const centre = VIEW_W / 2;
   const slots: LabelSlot[] = [];
   for (const side of ['left', 'right'] as const) {
     const group = anchors
-      .filter((a) => (a.anchor.x < centre ? 'left' : 'right') === side)
+      .filter((a) => (forceSide ?? (a.anchor.x < centre ? 'left' : 'right')) === side)
       .sort((a, b) => a.anchor.y - b.anchor.y || a.label.localeCompare(b.label));
     const step = Math.max(LABEL_FS * 2.3, LABEL_GAP * 1.6);
     const total = (group.length - 1) * step;
@@ -342,7 +360,8 @@ function centroidOf(rings: Pt[][]): Pt {
  * Render the whole part diagram. Returns the inner markup of an <svg>-less
  * container: the component template wraps it in a sized stage.
  */
-export function renderIsoSvg(props: IsoPartProps): string {
+export function renderIsoSvg(props: IsoPartProps, opts: IsoRenderOptions = {}): string {
+  const gutter = Math.max(0, num(opts.gutter, 0));
   const specs = Array.isArray(props.parts) ? props.parts.slice(0, 8) : [];
   const mode: IsoMode =
     props.mode === 'exploded' || props.mode === 'cutaway' ? props.mode : 'assembled';
@@ -357,8 +376,11 @@ export function renderIsoSvg(props: IsoPartProps): string {
   const labelTexts = built.map((p) => p.label).filter((s) => s.length > 0);
   const hasLabels = labelTexts.length > 0;
   const widest = labelTexts.reduce((m, s) => Math.max(m, textWidth(s)), 0);
-  const insetW = hasLabels ? Math.min(280, Math.max(120, widest + 44)) : 0;
-  const fit = fitter(allPts.map(proj), { left: insetW, right: insetW });
+  const columnW = hasLabels ? Math.min(280, Math.max(120, widest + 44)) + gutter : 0;
+  const fit = fitter(allPts.map(proj), {
+    left: columnW,
+    right: opts.labelSide ? 0 : columnW,
+  });
 
   // Painter's order: far corners first.
   const sorted = [...built].sort((a, b) => {
@@ -452,15 +474,14 @@ export function renderIsoSvg(props: IsoPartProps): string {
   const leaders: string[] = [];
   const labels: string[] = [];
   if (hasLabels) {
-    const slots = layoutLabels(anchors);
+    const slots = layoutLabels(anchors, opts.labelSide);
     for (const s of slots) {
       const left = s.side === 'left';
-      const edgeX = left ? PAD - 10 : VIEW_W - PAD + 10;
-      const textX = left ? PAD - 10 : VIEW_W - PAD + 10;
+      const textX = left ? PAD - 10 + gutter : VIEW_W - PAD + 10 - gutter;
       const w = textWidth(s.label);
       const endX = left ? Math.min(textX + w + 10, s.anchor.x - 18) : Math.max(textX - w - 10, s.anchor.x + 18);
       leaders.push(
-        `<g class="iso-leader">` +
+        `<g class="iso-leader" data-label="${escapeXml(s.label)}" data-side="${s.side}" data-y="${round1(s.y)}">` +
           `<line x1="${round1(s.anchor.x)}" y1="${round1(s.anchor.y)}" x2="${round1(endX)}" y2="${round1(s.y)}" />` +
           `<circle cx="${round1(s.anchor.x)}" cy="${round1(s.anchor.y)}" r="4.5" />` +
           `</g>`,

@@ -10,7 +10,7 @@ languages: [zh]
 keywords: [机械, 原理, 剖面, 齿轮, 发动机, 泵, 结构, 工业, 硬件, 装置, 装配, 零件, 拆解]
 bestFor: 机械与硬件工作原理、装置结构拆解、工业产品与工程原理讲解
 avoidFor: 情绪化叙事、儿童内容、无实物的抽象概念
-fonts: [Microsoft YaHei, Cascadia Mono]
+fonts: [Microsoft YaHei, Noto Sans SC, PingFang SC, Cascadia Mono, JetBrains Mono, Consolas]
 provenance:
   origin: 自研（等距 2.5D 剖面孔径，纯 SVG 生成，无 3D 引擎）
   license: internal

@@ -32,6 +32,10 @@
 | D13 | `quote-interview` | 引用访谈风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / matrix / quote |
 | D14 | `anatomy-isometric` | 浅色等距剖面机械风 | 16:9 / 9:16 / 1:1 / 3:4 | 0.1.0 | title / bullets / cards / part / callout / matrix |
 
+> 备注（2026-12-08）：为让 9:16 通过平台安全区检查，做了两处**共享**改动，影响所有 kit 的竖屏输出——
+> AIGC 角标改为 `--safe-left/--safe-top + 1.5%` 定位；字幕元素加 `data-layout-allow-safe-zone`（字幕按设计就在下三分之一）。
+> 四画幅能力未变，仅竖屏角标位置下移、字幕不再被安全区判为越界。
+
 ## 模式 A · 换皮型（半天/套）
 
 只改 `tokens.json`、组件 CSS、`STYLE.md`、`keywords`，结构不变。

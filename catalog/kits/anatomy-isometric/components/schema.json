@@ -20,18 +20,19 @@
     }
   },
   "part": {
-    "description": "等距（2.5D）机械示意图：把装置画成可辨认的立体零件，用于装配图、爆炸图与剖面图。零件数控制在 3~6 个，超过 8 个会被截断。",
+    "description": "等距（2.5D）机械示意图：把装置画成可辨认的立体零件，用于装配图、爆炸图与剖面图。建议 3~6 个零件，上限 8 个（超出部分被截断，不报错）。",
     "props": {
       "title": "string, <= 16 chars",
       "mode": "'assembled' | 'exploded' | 'cutaway', 默认 assembled；exploded 自动沿质心外扩，cutaway 在右前方做剖面",
-      "parts": "IsoPart[], 3~6 个",
+      "parts": "IsoPart[], 建议 3~6 个, 上限 8 个",
       "parts[].id": "string, 唯一标识, 用于 data-part",
       "parts[].label": "string, <= 8 chars, 引线标签, 留空则不画引线",
       "parts[].shape": "'box' | 'cylinder' | 'gear' | 'pipe'",
       "parts[].pos": "{x, y, z} 世界坐标, 以 0 为装配原点, 单位约等于 1px 基准",
       "parts[].size": "{w, d, h} 尺寸, 默认 120",
       "parts[].tone": "'base' | 'accent' | 'muted', 默认 base；一帧最多 1 个 accent",
-      "parts[].offset": "{x, y, z} 可选, exploded 模式下覆盖自动外扩向量"
+      "parts[].offset": "{x, y, z} 可选, exploded 模式下覆盖自动外扩向量",
+      "parts[].quiet": "boolean, 可选；true 时保留实体但不画引线（与 label 留空等效，便于复用同一零件表）"
     }
   },
   "callout": {

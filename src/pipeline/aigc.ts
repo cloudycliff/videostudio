@@ -9,8 +9,8 @@ export const AIGC_CSS = `
 /* ---------- AIGC label ---------- */
 .aigc-badge {
   position: absolute;
-  left: 3%;
-  top: 3%;
+  left: calc(var(--safe-left, 6%) + 1.5%);
+  top: calc(var(--safe-top, 7%) + 1.5%);
   z-index: 6;
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
