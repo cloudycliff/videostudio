@@ -12,7 +12,7 @@ interface RunProject {
 
 export async function runProject(
   slug: string,
-  opts: { visual?: boolean; quality?: string; compliance?: boolean } = {},
+  opts: { visual?: boolean; quality?: string; compliance?: boolean; safeZone?: boolean } = {},
 ): Promise<number> {
   const pdir = projectDir(slug);
   const file = path.join(pdir, 'project.json');
@@ -44,6 +44,7 @@ export async function runProject(
     visual: opts.visual,
     quality: opts.quality,
     compliance: opts.compliance,
+    safeZone: opts.safeZone,
   });
   if (result.complianceBlocked) {
     project.state = 'BLOCKED';

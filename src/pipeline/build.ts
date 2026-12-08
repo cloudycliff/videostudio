@@ -690,7 +690,7 @@ async function reviseBlockedScenes(args: {
 
 export async function build(
   slug: string,
-  opts: { force?: boolean; quality?: string; visual?: boolean; compliance?: boolean } = {},
+  opts: { force?: boolean; quality?: string; visual?: boolean; compliance?: boolean; safeZone?: boolean } = {},
 ): Promise<BuildResult> {
   const pdir = projectDir(slug);
   const projectPath = path.join(pdir, 'project.json');
@@ -781,6 +781,16 @@ export async function build(
     throw new Error(
       `QA 技术检查失败：${qa.errors} 个错误，详见 reports/qa-technical.json`,
     );
+  }
+  const aspect = project.aspectRatio ?? '16:9';
+  if ((aspect === '9:16' || aspect === '3:4') && opts.safeZone !== false) {
+    const overflow = qa.findings.filter((f) => f.code === 'outside_safe_zone');
+    if (overflow.length) {
+      throw new Error(
+        `竖屏安全区检查失败：${overflow.length} 处元素越界（reports/qa-technical.json）；` +
+          '如需临时跳过，加 --no-safe-zone',
+      );
+    }
   }
 
   const llmCfg = await loadLlmConfig();

@@ -23,11 +23,14 @@ test('kit metadata declares the hyperframes engine', async () => {
   assert.ok(kit.meta.aspectRatios.includes('16:9'));
 });
 
-test('captions are exempt from safe-zone checks only where configured', async () => {
+test('vertical profiles configure captions; 16:9 stays checked', async () => {
   const anatomy = await loadKit('anatomy-isometric');
   assert.equal(captionSafeZoneExempt(anatomy.tokens, '9:16'), true);
   assert.equal(captionSafeZoneExempt(anatomy.tokens, '16:9'), false);
 
   const lineart = await loadKit('lineart-whiteboard');
-  assert.equal(captionSafeZoneExempt(lineart.tokens, '9:16'), false);
+  assert.equal(captionSafeZoneExempt(lineart.tokens, '9:16'), true);
+  assert.equal(captionSafeZoneExempt(lineart.tokens, '16:9'), false);
+  assert.equal(captionSafeZoneExempt(lineart.tokens, '1:1'), true);
+  assert.equal(captionSafeZoneExempt(lineart.tokens, '3:4'), true);
 });
