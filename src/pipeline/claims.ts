@@ -31,15 +31,27 @@ export async function extractClaims(
   lines: { id: string; text: string }[],
 ): Promise<{ claims: Claims; result: ChatResult }> {
   const body = lines.map((l) => `${l.id}: ${l.text}`).join('\n');
-  const result = await client.chat(
-    [
-      { role: 'system', content: '你是中文事实核查编辑，只输出严格 JSON。' },
-      { role: 'user', content: `${PROMPT}\n\n台词：\n${body}` },
-    ],
-    { model, maxTokens: 2048, temperature: 0.1 },
-  );
-  const claims = ClaimSchema.parse(extractJson(result.text));
-  return { claims, result };
+  let lastError = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const repair =
+      attempt === 0
+        ? ''
+        : `\n\n上一次输出无法解析：${lastError}\n请只输出 {\"claims\":[...]}，每条只保留 text/kind/basis/risk。`;
+    const result = await client.chat(
+      [
+        { role: 'system', content: '你是中文事实核查编辑，只输出严格 JSON。' },
+        { role: 'user', content: `${PROMPT}\n\n台词：\n${body}${repair}` },
+      ],
+      { model, maxTokens: 3072, temperature: 0.1 },
+    );
+    try {
+      const claims = ClaimSchema.parse(extractJson(result.text));
+      return { claims, result };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message.slice(0, 300) : String(err);
+    }
+  }
+  throw new Error(`claims 输出无法解析：${lastError}`);
 }
 
 const KIND_LABEL: Record<string, string> = {

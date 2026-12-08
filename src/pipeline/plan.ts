@@ -140,19 +140,24 @@ async function generatePlan(
   onUsage: (res: ChatResult) => Promise<void>,
 ): Promise<PlanOutput> {
   let lastError = '';
+  let lastFinish: string | undefined;
   await ensureDir(rawDir);
   for (let attempt = 0; attempt < 2; attempt++) {
-    const content =
+    const hint =
       attempt === 0
-        ? prompt
-        : `${prompt}\n\n上一次输出不合法：${lastError}\n请只输出修正后的 JSON。`;
+        ? ''
+        : lastFinish === 'length'
+          ? '上一次输出被截断。请把场景压到 5 个以内、每句台词不超过 18 字，去掉冗余 props，只输出 JSON。'
+          : `上一次输出不合法：${lastError}\n请只输出修正后的 JSON。`;
+    const content = attempt === 0 ? prompt : `${prompt}\n\n${hint}`;
     const res = await client.chat(
       [
         { role: 'system', content: SYSTEM },
         { role: 'user', content },
       ],
-      { model, maxTokens: 8192, temperature: 0.5 },
+      { model, maxTokens: 12288, temperature: 0.5 },
     );
+    lastFinish = res.finishReason;
     await writeText(path.join(rawDir, `plan-attempt-${attempt + 1}.txt`), res.text);
     await writeJson(path.join(rawDir, `plan-attempt-${attempt + 1}.meta.json`), {
       finishReason: res.finishReason,
@@ -437,7 +442,9 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
       await recordUsage(extracted.result, 'claims');
       await writeJson(path.join(pdir, 'reports', 'claims.json'), claims);
     } catch (err) {
-      console.warn(`[plan] 事实性断言提取失败：${err instanceof Error ? err.message : String(err)}`);
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[plan] 事实性断言提取失败：${message}`);
+      await writeJson(path.join(pdir, 'reports', 'claims.json'), { claims: [], error: message });
     }
   }
 
