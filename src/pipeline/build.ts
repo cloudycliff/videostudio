@@ -719,6 +719,13 @@ export async function build(
   }
   const audioRaw = await readText(metaPath);
   const audio = JSON.parse(audioRaw) as AudioMeta;
+  const durationDeltaPct =
+    ((audio.durationS - project.targetDurationS) / project.targetDurationS) * 100;
+  if (Math.abs(durationDeltaPct) > 10) {
+    console.warn(
+      `[build] 成片时长 ${audio.durationS.toFixed(2)}s，与目标 ${project.targetDurationS}s 偏差 ${durationDeltaPct.toFixed(1)}%`,
+    );
+  }
 
   const timings = computeTimings(allScenes, audio);
 
@@ -995,6 +1002,7 @@ export async function build(
       '',
       `- 成片：\`deliverables/video.mp4\``,
       `- 时长：${videoDuration.toFixed(2)}s · ${project.fps}fps · ${project.width}×${project.height}`,
+      `- 时长偏差：目标 ${project.targetDurationS}s，实际 ${audio.durationS.toFixed(2)}s（${durationDeltaPct >= 0 ? '+' : ''}${durationDeltaPct.toFixed(1)}%）${Math.abs(durationDeltaPct) > 10 ? ' ⚠️' : ''}`,
       `- 画幅：${project.aspectRatio ?? '16:9'} · 输出 ${project.resolution ?? '1080p'} · 风格：\`${project.kit.id}@${project.kit.version}\``,
       `- 品牌：片头 ${brandCfg?.intro.enabled ? '开' : '关'} / 片尾 ${
         brandCfg?.outro.enabled ? '开' : '关'
@@ -1020,6 +1028,11 @@ export async function build(
     builtAt: new Date().toISOString(),
     audioDurationS: audio.durationS,
     videoDurationS: Number(videoDuration.toFixed(3)),
+    duration: {
+      targetS: project.targetDurationS,
+      actualS: Number(audio.durationS.toFixed(3)),
+      deltaPct: Number(durationDeltaPct.toFixed(1)),
+    },
     resolution: project.resolution ?? '1080p',
     frames: Math.round(audio.durationS * project.fps),
     quality: opts.quality ?? 'looks',

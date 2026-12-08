@@ -92,6 +92,7 @@ function buildPrompt(
   brief: string,
   style: string,
   assets: ComponentAssets,
+  contentSeconds = project.targetDurationS,
 ): string {
   const componentList = Object.keys(assets.schema);
   return [
@@ -116,7 +117,7 @@ function buildPrompt(
     `可用组件：${componentList.join(', ')}`,
     '',
     '## 硬性规则',
-    `1. 场景 4~8 个，每个场景 1~2 句台词；台词口语化，每句 12~22 个汉字，总字数约 ${Math.round(project.targetDurationS * 4.5)} 字。`,
+    `1. 场景 4~8 个，每个场景 1~2 句台词；台词口语化，每句 12~22 个汉字。正文口播约 ${Math.round(contentSeconds)} 秒，总字数控制在 ${Math.round(contentSeconds * 4.5)} 字以内（片头片尾另计）。`,
     '2. 每个 line 必须被且仅被一个 scene 引用；scenes 数组顺序即播放顺序。',
     '3. id 连续：场景 S01、S02…；台词 L01、L02…。',
     '4. 第一个场景用 title 组件做开场，最后一个场景用 title 组件收尾。',
@@ -385,10 +386,15 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     await appendUsage(pdir, entry);
   };
 
+  const brandCfgEarly = project.brand?.enabled === false ? null : await loadBrand();
+  const leadEarly = brandCfgEarly?.intro.enabled ? brandCfgEarly.intro.durationS : 0;
+  const tailEarly = brandCfgEarly?.outro.enabled ? brandCfgEarly.outro.durationS : 0;
+  const contentSeconds = Math.max(10, project.targetDurationS - leadEarly - tailEarly);
+
   let plan = await generatePlan(
     client,
     cfg.models.planner,
-    buildPrompt(project, brief, style, assets),
+    buildPrompt(project, brief, style, assets, contentSeconds),
     Object.keys(assets.schema),
     path.join(pdir, 'reports', 'llm-raw'),
     recordUsage,
@@ -435,9 +441,9 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     }
   }
 
-  const brandCfg = project.brand?.enabled === false ? null : await loadBrand();
-  const lead = brandCfg?.intro.enabled ? brandCfg.intro.durationS : 0;
-  const tail = brandCfg?.outro.enabled ? brandCfg.outro.durationS : 0;
+  const brandCfg = brandCfgEarly;
+  const lead = leadEarly;
+  const tail = tailEarly;
   const { audio, timings } = estimate(project, plan, lead, tail);
 
   await ensureDir(path.join(pdir, 'plan'));
@@ -486,7 +492,10 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     `# 计划卡 · ${plan.title}`,
     '',
     `- kit：\`${project.kit.id}@${project.kit.version}\`（${kitReason}）`,
-    `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s）`,
+    `- 预计时长：${audio.durationS.toFixed(2)}s（目标 ${project.targetDurationS}s，${(() => {
+      const d = ((audio.durationS - project.targetDurationS) / project.targetDurationS) * 100;
+      return `${d >= 0 ? '+' : ''}${d.toFixed(1)}%${Math.abs(d) > 10 ? ' · **偏差过大**' : ''}`;
+    })()}）`,
     `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
     `- 合规：${report.verdict}（${report.findings.length} 条）`,
     `- 合规改写：${rewritten ? `${rewritten} 行` : '未触发'}`,
