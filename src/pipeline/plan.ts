@@ -13,6 +13,7 @@ import type { ChatResult } from '../llm/client.js';
 import { loadPricing, costFor, formatUsd } from '../llm/pricing.js';
 import { appendUsage, type UsageEntry } from '../llm/usage.js';
 import { extractJson } from '../llm/json.js';
+import { estimateContentSeconds, charsBudget } from './duration.js';
 import { extractClaims, claimsMarkdown, riskyClaims, type Claims } from './claims.js';
 import { buildHtml, type AudioMeta, type Project, type StoryboardScene } from './build.js';
 import { scanPlan, type ComplianceReport } from '../compliance/scan.js';
@@ -342,7 +343,56 @@ export interface PlanResult {
   keyframe: string | null;
 }
 
-export async function planProject(slug: string, opts: { force?: boolean } = {}): Promise<PlanResult> {
+const TrimSchema = z.object({
+  lines: z.array(z.object({ id: z.string(), text: z.string().min(1).max(40) })).min(3),
+});
+
+async function trimLinesToBudget(
+  client: LlmClient,
+  cfg: LlmConfig,
+  plan: PlanOutput,
+  contentSeconds: number,
+  recordUsage: (res: ChatResult, purpose?: string) => Promise<void>,
+): Promise<{ plan: PlanOutput; changed: number }> {
+  const budget = charsBudget(contentSeconds);
+  const current = plan.lines.reduce((n, l) => n + [...l.text].length, 0);
+  const prompt = [
+    `当前台词共 ${current} 字，目标正文不超过 ${budget} 字（约 ${Math.round(contentSeconds)} 秒）。`,
+    '请压缩台词：保留每条 id 与核心意思，删掉修饰和重复；不要新增或删除 id，不要改场景。',
+    '只输出 JSON：{"lines":[{"id":"L01","text":"..."}]}',
+    '',
+    '待压缩台词：',
+    ...plan.lines.map((l) => `- ${l.id}: ${l.text}`),
+  ].join('\n');
+
+  const res = await client.chat(
+    [
+      { role: 'system', content: '你是中文口播文案编辑，只输出严格 JSON。' },
+      { role: 'user', content: prompt },
+    ],
+    { model: cfg.models.planner, maxTokens: 4096, temperature: 0.2 },
+  );
+  await recordUsage(res, 'plan-trim');
+
+  const parsed = TrimSchema.parse(extractJson(res.text));
+  const byId = new Map(parsed.lines.map((l) => [l.id, l.text]));
+  let changed = 0;
+  const lines = plan.lines.map((l) => {
+    const next = byId.get(l.id);
+    if (next && next !== l.text) {
+      changed += 1;
+      return { ...l, text: next };
+    }
+    return l;
+  });
+  if (changed === 0) throw new Error('压缩输出未改动任何台词');
+  return { plan: { ...plan, lines }, changed };
+}
+
+export async function planProject(
+  slug: string,
+  opts: { force?: boolean; reselect?: boolean } = {},
+): Promise<PlanResult> {
   const pdir = projectDir(slug);
   const projectPath = path.join(pdir, 'project.json');
   if (!(await exists(projectPath))) throw new Error(`project not found: ${slug}`);
@@ -358,7 +408,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   const brief = await readText(path.join(pdir, 'brief.md'));
   let kit: LoadedKit;
   let kitReason = '显式指定';
-  if (!project.kit?.id || project.kit.id === 'auto') {
+  if (opts.reselect || !project.kit?.id || project.kit.id === 'auto') {
     const pick = pickKit(await listKits(), {
       topic: project.topic ?? '',
       brief,
@@ -405,6 +455,21 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     path.join(pdir, 'reports', 'llm-raw'),
     recordUsage,
   );
+
+  let trimmedLines = 0;
+  const plannedContentS = estimateContentSeconds(plan.lines);
+  if (plannedContentS > contentSeconds * 1.08) {
+    try {
+      const trimmed = await trimLinesToBudget(client, cfg, plan, contentSeconds, recordUsage);
+      plan = trimmed.plan;
+      trimmedLines = trimmed.changed;
+      console.log(
+        `[plan] 时长压缩：${trimmed.changed} 行，预计正文 ${estimateContentSeconds(plan.lines).toFixed(1)}s`,
+      );
+    } catch (err) {
+      console.warn(`[plan] 时长压缩失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   let report = await scanPlan(
     pdir,
@@ -507,6 +572,7 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
     `- 场景：${plan.scenes.length} · 台词：${plan.lines.length} 句`,
     `- 合规：${report.verdict}（${report.findings.length} 条）`,
     `- 合规改写：${rewritten ? `${rewritten} 行` : '未触发'}`,
+    `- 时长压缩：${trimmedLines ? `${trimmedLines} 行` : '未触发'}`,
     `- LLM：${usage.length} 次调用 · ${totalIn} in / ${totalOut} out · ${costText}${overBudget ? ' · **超预算**' : ''}`,
     '',
     '## 为什么这样选',

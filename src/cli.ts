@@ -35,7 +35,7 @@ const USAGE = `
   llm billing               查看中转账户额度与近 30 天用量
   cost <slug>               汇总该项目的 LLM 调用次数、token 与费用
   init <slug> --topic "..." 创建项目 [--duration 45] [--aspect 16:9|9:16|1:1|3:4] [--resolution 1080p|1440p|4k] [--style kit-id] [--bgm file] [--platform douyin|xiaohongshu|bilibili] [--fact-check]
-  plan <slug> [--force]     生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
+  plan <slug> [--force] [--reselect]  生成提纲/台词/分镜/定妆帧/合规自检，进入待批准
   approve <slug>            批准计划（绑定 brief / script / kit 哈希）
   run <slug>                从批准状态跑到成片（无人值守）[--no-visual] [--no-compliance] [--no-safe-zone]
   kit lint <kit-id>         校验一套风格 kit（裸色值、字号字面量、非确定性调用）
@@ -78,6 +78,7 @@ async function main(): Promise<number> {
       kits: { type: 'string' },
       platform: { type: 'string' },
       'fact-check': { type: 'boolean', default: false },
+      reselect: { type: 'boolean', default: false },
       stop: { type: 'boolean', default: false },
       'no-visual': { type: 'boolean', default: false },
       'no-compliance': { type: 'boolean', default: false },
@@ -162,7 +163,7 @@ async function main(): Promise<number> {
 
   if (cmd === 'plan') {
     if (!sub) throw new Error('usage: video plan <slug>');
-    const res = await planProject(sub, { force: values.force });
+    const res = await planProject(sub, { force: values.force, reselect: values.reselect });
     console.log(
       `[plan] ${res.state} · ${res.estimatedDurationS.toFixed(2)}s · compliance=${res.verdict}`,
     );
