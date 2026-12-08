@@ -3,6 +3,19 @@ import { projectDir } from '../lib/paths.js';
 import { readJson, writeJson, exists } from '../lib/fsx.js';
 import { computeApprovalHashes } from './hashes.js';
 
+const APPROVABLE = new Set([
+  'AWAITING_APPROVAL',
+  'COMPLIANCE_CHECKED',
+  'PLAN_READY',
+  'STALE',
+  'APPROVED',
+]);
+
+/** APPROVED is included so a changed kit/script can be re-bound without a failed run first. */
+export function canApprove(state: string): boolean {
+  return APPROVABLE.has(state);
+}
+
 export async function approve(slug: string): Promise<void> {
   const pdir = projectDir(slug);
   const file = path.join(pdir, 'project.json');
@@ -13,8 +26,8 @@ export async function approve(slug: string): Promise<void> {
     approval: unknown;
   }>(file);
 
-  if (!['AWAITING_APPROVAL', 'COMPLIANCE_CHECKED', 'PLAN_READY', 'STALE'].includes(project.state)) {
-    throw new Error(`当前状态 ${project.state} 不可批准（需要 AWAITING_APPROVAL）`);
+  if (!canApprove(project.state)) {
+    throw new Error(`当前状态 ${project.state} 不可批准（需要 AWAITING_APPROVAL / STALE / APPROVED）`);
   }
 
   const reportPath = path.join(pdir, 'reports', 'compliance.json');

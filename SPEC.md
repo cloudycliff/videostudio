@@ -504,6 +504,8 @@ INIT
 
 任一哈希变化 → `STALE` → 必须重新审批。禁止"批准 A 版、渲染 B 版"的静默漂移。
 
+允许在 `APPROVED` 状态下直接按新哈希重新批准（kit 或 script 变更后无需先跑一次失败的 `run`）；`BLOCKED` / `DELIVERED` 仍不可批准。
+
 ### 7.4 无人值守
 
 - `video run` 在 `AWAITING_APPROVAL` 处**停止并退出**（退出码 3），日志写明待批准项。
