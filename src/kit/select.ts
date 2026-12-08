@@ -17,12 +17,33 @@ export interface KitPick {
   reasons: string[];
 }
 
-export function scoreKit(kit: LoadedKit, text: string): number {
+/** Structural words describe the form, not the subject; they should not win a tie. */
+const GENERIC_KEYWORDS = new Set([
+  '如何', '怎么', '方法', '步骤', '流程', '指南', '教程', '上手', '设置', '清单', '为什么',
+]);
+
+export interface ScoreBreakdown {
+  score: number;
+  topical: number;
+}
+
+export function scoreKitDetail(kit: LoadedKit, text: string): ScoreBreakdown {
   let score = 0;
+  let topical = 0;
   for (const kw of kit.meta.keywords ?? []) {
-    if (kw && text.includes(kw)) score += 10;
+    if (!kw || !text.includes(kw)) continue;
+    if (GENERIC_KEYWORDS.has(kw)) {
+      score += 4;
+    } else {
+      score += 10;
+      topical += 1;
+    }
   }
-  return score;
+  return { score, topical };
+}
+
+export function scoreKit(kit: LoadedKit, text: string): number {
+  return scoreKitDetail(kit, text).score;
 }
 
 export async function listKits(): Promise<LoadedKit[]> {
@@ -73,15 +94,22 @@ export function pickKit(kits: LoadedKit[], opts: SelectOptions): KitPick {
     .map((kit) => {
       const reasons: string[] = [];
       let score = 0;
-      const keywordScore = scoreKit(kit, text);
-      if (keywordScore > 0) {
-        score += keywordScore;
-        reasons.push(`关键词命中 +${keywordScore}`);
+      const detail = scoreKitDetail(kit, text);
+      if (detail.score > 0) {
+        score += detail.score;
+        reasons.push(
+          `主题词命中 +${detail.topical * 10}${detail.score - detail.topical * 10 > 0 ? `，结构词 +${detail.score - detail.topical * 10}` : ''}`,
+        );
       }
       if (kit.meta.tier === 'curated') score += 2;
-      return { kit, score, reasons };
+      return { kit, score, topical: detail.topical, reasons };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.topical - a.topical ||
+        a.kit.meta.id.localeCompare(b.kit.meta.id),
+    );
 
   return scored[0];
 }

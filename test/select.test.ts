@@ -23,6 +23,15 @@ test('learning and note topics route to warm-paper-desk', async () => {
   assert.equal(pick.kit.meta.id, 'warm-paper-desk');
 });
 
+test('topical keywords beat structural ones on a tie', async () => {
+  const pick = pickKit(await listKits(), {
+    ...base,
+    topic: '大模型是如何理解一句话并给出答案的？',
+    brief: '',
+  });
+  assert.equal(pick.kit.meta.id, 'tech-editorial-dark');
+});
+
 test('an explicit kit always wins', async () => {
   const pick = pickKit(await listKits(), {
     ...base,

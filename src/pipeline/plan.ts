@@ -125,6 +125,7 @@ function buildPrompt(
     '6. 使用 matrix 时必须提供 rows / cols / hot；行列标签要与台词对应、必须是不同维度且不得重复，不得使用旧的 size/hotRow/hotCol。',
     '7. 不出现极限词（最、第一、国家级、100%）、医疗断言、引流话术。',
     '8. title 是整片标题（<= 20 字）。',
+    '9. 同一组件最多使用 2 次，相邻场景不得使用同一组件；不同信息形态优先换组件。',
     '',
     '## 输出 JSON 结构',
     '{"title":"...","outline":[{"id":"S01","purpose":"..."}],"lines":[{"id":"L01","text":"...","pauseAfterS":0.3}],"scenes":[{"id":"S01","component":"title","lineIds":["L01"],"props":{...}}],"rationale":"一句话说明风格与结构选择"}',
