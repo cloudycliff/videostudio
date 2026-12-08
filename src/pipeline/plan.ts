@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import { z } from 'zod';
 import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, readText, writeJson, writeText, ensureDir, exists } from '../lib/fsx.js';
-import { loadKit, loadComponentAssets, type ComponentAssets, type LoadedKit } from '../kit/load.js';
+import { loadKit, loadComponentAssets, captionSafeZoneExempt, type ComponentAssets, type LoadedKit } from '../kit/load.js';
 import { listKits, pickKit } from '../kit/select.js';
 import { loadBrand } from '../brand/config.js';
 import { loadLlmConfig } from '../llm/config.js';
@@ -298,12 +298,16 @@ async function renderKeyframe(
   assets: ComponentAssets,
   audio: AudioMeta,
   timings: { scene: StoryboardScene; start: number; duration: number }[],
+  captionExempt = false,
 ): Promise<string> {
   const compDir = path.join(pdir, 'preview');
   await ensureDir(path.join(compDir, 'vendor'));
   await fs.copyFile(GSAP_SRC, path.join(compDir, 'vendor', 'gsap.min.js'));
   await writeText(path.join(compDir, 'kit.css'), assets.css);
-  await writeText(path.join(compDir, 'index.html'), buildHtml(project, audio, timings, assets.texts));
+  await writeText(
+    path.join(compDir, 'index.html'),
+    buildHtml(project, audio, timings, assets.texts, null, captionExempt),
+  );
   await writeJson(path.join(compDir, 'hyperframes.json'), {
     $schema: 'https://hyperframes.heygen.com/schema/hyperframes.json',
     paths: { components: 'components', assets: 'assets' },
@@ -451,7 +455,14 @@ export async function planProject(slug: string, opts: { force?: boolean } = {}):
   let keyframeError = '';
   if (report.verdict !== 'block') {
     try {
-      keyframe = await renderKeyframe(pdir, project, assets, audio, timings);
+      keyframe = await renderKeyframe(
+        pdir,
+        project,
+        assets,
+        audio,
+        timings,
+        captionSafeZoneExempt(kit.tokens, project.aspectRatio ?? '16:9'),
+      );
     } catch (err) {
       keyframeError = err instanceof Error ? err.message : String(err);
     }

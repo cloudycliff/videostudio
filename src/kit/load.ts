@@ -120,6 +120,11 @@ function fontFaceCss(t: Tokens): string[] {
   );
 }
 
+/** Captions may sit in the lower third only when the profile configured it. */
+export function captionSafeZoneExempt(t: Tokens, aspectRatio: string): boolean {
+  return t.canvas.profiles?.[aspectRatio]?.captionBottomPct !== undefined;
+}
+
 export function tokensToCss(t: Tokens): string {
   const lines: string[] = [...fontFaceCss(t), ':root {'];
   for (const [k, v] of Object.entries(t.color)) lines.push(`  --color-${camel(k)}: ${v};`);

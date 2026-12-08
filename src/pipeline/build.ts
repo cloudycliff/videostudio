@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { loadKit, loadComponentAssets, tokensToCss, type LoadedKit } from '../kit/load.js';
+import { loadKit, loadComponentAssets, tokensToCss, captionSafeZoneExempt, type LoadedKit } from '../kit/load.js';
 import { projectDir, GSAP_SRC } from '../lib/paths.js';
 import { readJson, writeJson, writeText, ensureDir, exists, readText } from '../lib/fsx.js';
 import { sha256 } from '../lib/hash.js';
@@ -340,6 +340,7 @@ export function buildHtml(
   timings: { scene: StoryboardScene; start: number; duration: number }[],
   componentTexts: Record<string, string>,
   brand?: BrandRender | null,
+  captionExempt = false,
 ): string {
   const aspect = project.aspectRatio ?? '16:9';
   const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
@@ -367,7 +368,7 @@ export function buildHtml(
     ? audio.lines
         .map(
           (l) =>
-            `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-layout-allow-safe-zone data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
+            `<div class="caption" id="caption-${l.id}" data-caption="${l.id}"${captionExempt ? ' data-layout-allow-safe-zone' : ''} data-start="${l.startS.toFixed(3)}" data-duration="${(l.endS - l.startS).toFixed(3)}">${esc(l.text)}</div>`,
         )
         .join('\n')
     : '';
@@ -470,6 +471,7 @@ export function buildSceneHtml(
   timing: Timing,
   componentTexts: Record<string, string>,
   brand?: BrandRender | null,
+  captionExempt = false,
 ): string {
   const aspect = project.aspectRatio ?? '16:9';
   const resolution = aspect === '16:9' ? 'landscape' : aspect === '1:1' ? 'square' : 'portrait';
@@ -486,7 +488,7 @@ export function buildSceneHtml(
     .map((l) => {
       const start = rel(l.startS);
       const end = Math.min(timing.duration, rel(l.endS));
-      return `<div class="caption" id="caption-${l.id}" data-caption="${l.id}" data-layout-allow-safe-zone data-start="${start.toFixed(3)}" data-duration="${Math.max(0.1, end - start).toFixed(3)}">${esc(l.text)}</div>`;
+      return `<div class="caption" id="caption-${l.id}" data-caption="${l.id}"${captionExempt ? ' data-layout-allow-safe-zone' : ''} data-start="${start.toFixed(3)}" data-duration="${Math.max(0.1, end - start).toFixed(3)}">${esc(l.text)}</div>`;
     })
     .join('\n');
   const captionTweens = sceneLines
@@ -556,6 +558,7 @@ async function renderSceneClips(
   force: boolean,
   brand: BrandRender | null,
   resolutionPreset: string | null,
+  captionExempt: boolean,
 ): Promise<{ clips: string[]; rendered: number; reused: number }> {
   const clips: string[] = [];
   let rendered = 0;
@@ -565,7 +568,7 @@ async function renderSceneClips(
   await ensureDir(clipDir);
 
   for (const timing of timings) {
-    const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts, brand);
+    const sceneHtml = buildSceneHtml(project, audio, timing, componentTexts, brand, captionExempt);
     const key = sha256(
       [
         'm2.5',
@@ -694,6 +697,8 @@ export async function build(
   if (!(await exists(projectPath))) throw new Error(`project not found: ${projectPath}`);
   const project = await readJson<Project>(projectPath);
   const kit = await loadKit(project.kit.id);
+  const aspectRatio = project.aspectRatio ?? '16:9';
+  const captionExempt = captionSafeZoneExempt(kit.tokens, aspectRatio);
 
   const brandCfg = project.brand?.enabled === false ? null : await loadBrand();
   const logoAbs = brandCfg ? await brandLogoPath(brandCfg) : null;
@@ -724,7 +729,7 @@ export async function build(
   for (const f of componentFiles) componentTexts[f] = await readText(path.join(compSrcDir, f));
 
   const css = tokensToCss(kit.tokens) + '\n\n' + cssRaw + '\n' + BRAND_CSS + '\n' + AIGC_CSS;
-  const html = buildHtml(project, audio, timings, componentTexts, brandRender);
+  const html = buildHtml(project, audio, timings, componentTexts, brandRender, captionExempt);
 
   const compDir = path.join(pdir, 'compositions');
   await ensureDir(path.join(compDir, 'vendor'));
@@ -805,7 +810,14 @@ export async function build(
       });
       if (revised.changed > 0) {
         await writeJson(path.join(pdir, 'storyboard.json'), storyboard);
-        const repairedHtml = buildHtml(project, audio, timings, componentTexts, brandRender);
+        const repairedHtml = buildHtml(
+          project,
+          audio,
+          timings,
+          componentTexts,
+          brandRender,
+          captionExempt,
+        );
         await writeText(path.join(compDir, 'index.html'), repairedHtml);
         const recheck = await runCheck(compDir, pdir);
         if (!recheck.ok) {
@@ -853,6 +865,7 @@ export async function build(
     Boolean(opts.force),
     brandRender,
     targetResolution === '1080p' ? null : preset,
+    captionExempt,
   );
   const expected = timings.reduce((s, t) => s + t.duration, 0);
   await concatClips(scenes.clips, rawVideo, expected, project.fps);

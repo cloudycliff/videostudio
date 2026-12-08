@@ -546,6 +546,8 @@ QA 分三层：**能用代码判定的，绝不交给模型**。成本预算：�
 
 以上均为确定性判定，零 token、零采样，**不进入视觉模型**。同时保留 `hyperframes lint` / `check` 作为前置门。
 
+**字幕安全区豁免**：只有画幅 profile 显式声明了 `captionBottomPct`（即字幕位置已按该画幅单独配置）时，字幕才带 `data-layout-allow-safe-zone`、跳过社交安全区检查。未声明的画幅与其他文本元素仍参与检查；豁免范围由 `captionSafeZoneExempt(tokens, aspect)` 判定，避免全局放开导致漏检。
+
 ### 8.2 L1 · 像素启发式（零 LLM）
 
 - **色板偏离**：帧主色直方图与 kit `tokens.color` 做距离计算，超阈值报警（比"看气质"稳定）。

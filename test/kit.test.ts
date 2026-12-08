@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lintKit, loadKit, tokensToCss } from '../src/kit/load.js';
+import { lintKit, loadKit, tokensToCss, captionSafeZoneExempt } from '../src/kit/load.js';
 
 test('curated kit passes lint', async () => {
   const issues = await lintKit('tech-editorial-dark');
@@ -21,4 +21,13 @@ test('kit metadata declares the hyperframes engine', async () => {
   assert.equal(kit.meta.engine, 'hyperframes');
   assert.equal(kit.meta.tier, 'curated');
   assert.ok(kit.meta.aspectRatios.includes('16:9'));
+});
+
+test('captions are exempt from safe-zone checks only where configured', async () => {
+  const anatomy = await loadKit('anatomy-isometric');
+  assert.equal(captionSafeZoneExempt(anatomy.tokens, '9:16'), true);
+  assert.equal(captionSafeZoneExempt(anatomy.tokens, '16:9'), false);
+
+  const lineart = await loadKit('lineart-whiteboard');
+  assert.equal(captionSafeZoneExempt(lineart.tokens, '9:16'), false);
 });
